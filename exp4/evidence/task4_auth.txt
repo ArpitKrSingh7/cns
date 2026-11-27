@@ -1,0 +1,27 @@
+=== A1: 15 rapid failed logins -> NO rate limiting / lockout ===
+attempt 1: HTTP 401
+attempt 2: HTTP 401
+attempt 3: HTTP 401
+attempt 4: HTTP 401
+attempt 5: HTTP 401
+attempt 6: HTTP 401
+attempt 7: HTTP 401
+attempt 8: HTTP 401
+attempt 9: HTTP 401
+attempt 10: HTTP 401
+attempt 11: HTTP 401
+attempt 12: HTTP 401
+attempt 13: HTTP 401
+attempt 14: HTTP 401
+attempt 15: HTTP 401
+
+=== A2: weak default creds admin@juice-sh.op / admin123 ===
+{"authentication":{"token":"eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJkYXRhIjp7ImlkIjoxLCJ1c2VybmFtZSI6IiIsImVtYWlsIjoiYWR
+
+=== A3: SQLi auth bypass -> admin JWT without password ===
+logged in as: admin@juice-sh.op | role: admin | id: 1
+
+=== A4: weak creds found via SQLi dump cracked by sqlmap ===
+| 9  | admin      | J12934@juice-sh.op         | 0192023a7bbd73250516f069df18b500 (admin123) |
+| 15 | customer   | accountant@juice-sh.op     | e541ca7ecf72b8d1286474fc613e5e45 (ncc-1701) |
+| 18 | customer   | john@juice-sh.op           | fe01ce2a7fbac8fafaed7c982a04e229 (demo)     |

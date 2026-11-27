@@ -1,0 +1,67 @@
+{
+  "scope": "Arithmetic audit of published numbers; no training or replication of experiments",
+  "friedman_reconstructed_from_four_metrics": {
+    "mean_ranks": {
+      "SVM": 8.25,
+      "RNN": 6.125,
+      "LSTM": 3.75,
+      "NB": 7.25,
+      "Bi-LSTM": 2.5,
+      "CNN": 4.625,
+      "VCDL": 3.25,
+      "GA-CNN-IDS": 7.75,
+      "BPSO-AHDL-IDS": 1.5
+    },
+    "chi_square": 25.50313152400834,
+    "degrees_of_freedom": 8,
+    "p_value": 0.0012768352343293446,
+    "interpretation": "Matches Table V; the four metrics are not independent experimental blocks."
+  },
+  "figure_accuracies": {
+    "Bot-IoT": {
+      "correct": 721346,
+      "errors": 12359,
+      "total": 733705,
+      "accuracy": 0.983155355353991
+    },
+    "ToN-IoT": {
+      "correct": 137752,
+      "errors": 561,
+      "total": 138313,
+      "accuracy": 0.9959439821274935
+    },
+    "Gas Pipeline": {
+      "correct": 19205,
+      "errors": 199,
+      "total": 19404,
+      "accuracy": 0.9897443826015254
+    },
+    "SWaT": {
+      "correct": 184521,
+      "errors": 143,
+      "total": 184664,
+      "accuracy": 0.9992256205865788
+    }
+  },
+  "SWaT": {
+    "attack_precision": 0.9926880541083996,
+    "attack_recall": 0.9942328817283046,
+    "attack_F1": 0.9934598673679397,
+    "macro_precision": 0.9961627039133376,
+    "macro_recall": 0.9968862117862198,
+    "macro_F1": 0.9965241563781848
+  },
+  "rare_class_checks": {
+    "TON_MITM_recall": 0.9105431309904153,
+    "Bot_Theft_recall": 0.9285714285714286,
+    "Gas_NMRI_recall": 0.9113924050632911,
+    "Bot_benign_FPR": 0.028037383177570093
+  },
+  "velocity_reset": {
+    "probability_one_range_for_uniform_0_1": [
+      0.5,
+      0.7310585786300049
+    ],
+    "mean_probability_one_for_uniform_0_1": 0.6201145069582775
+  }
+}

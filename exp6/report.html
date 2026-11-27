@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exp 6 — Host Firewall Configuration and Network Intrusion Detection</title>
+<style>
+@page { size:A4; margin:15mm 16mm 21mm; }
+* { box-sizing:border-box; }
+body { font-family:Arial,Helvetica,sans-serif; color:#17212b; font-size:9.5pt; line-height:1.42; }
+h1 { font-size:16pt; color:#103b5c; border-bottom:2px solid #2f6485; padding-bottom:4px; margin:18px 0 9px; }
+h2 { font-size:12pt; color:#174d72; margin:14px 0 5px; }
+p { margin:5px 0 7px; }
+ul,ol { margin:4px 0 8px; padding-left:20px; }
+li { margin:2px 0; }
+code { font-family:"DejaVu Sans Mono",monospace; font-size:8.2pt; color:#172f43; }
+pre { font-family:"DejaVu Sans Mono",monospace; font-size:7.35pt; line-height:1.28; white-space:pre-wrap; overflow-wrap:anywhere; background:#f2f5f8; border:1px solid #ccd7df; border-left:3px solid #28678e; padding:7px 8px; margin:6px 0 9px; page-break-inside:avoid; }
+table { width:100%; border-collapse:collapse; font-size:8.2pt; margin:7px 0 10px; page-break-inside:avoid; }
+th,td { border:1px solid #aebdc8; text-align:left; vertical-align:top; padding:5px 6px; }
+th { background:#e7eff5; color:#173c56; }
+a { color:#145b85; overflow-wrap:anywhere; }
+.cover { min-height:235mm; text-align:center; padding:33mm 8mm 15mm; page-break-after:always; }
+.inst { font-size:11pt; font-weight:bold; letter-spacing:.2px; line-height:1.5; }
+.dept { margin-top:4px; color:#344d5c; }
+.cover h1 { font-size:22pt; border:0; color:#123f60; line-height:1.22; margin:34mm 0 6mm; }
+.subtitle { color:#466173; font-size:12pt; }
+.cover-meta { margin:25mm auto 0; font-size:11pt; line-height:1.9; width:82%; }
+.cover-net { background:#edf4f8; border:1px solid #bed0dc; border-radius:5px; padding:10px 12px; margin:16mm 0 0; font-size:9.5pt; width:100%; }
+.status { color:#614800; margin:8px 0 12px; }
+.info { color:#284c60; margin:7px 0 10px; }
+.pending { color:#855500; font-weight:bold; }
+.small { color:#50616b; font-size:8.1pt; }
+.pb { page-break-before:always; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="inst">INDIAN INSTITUTE OF INFORMATION TECHNOLOGY,<br>DESIGN AND MANUFACTURING, KANCHEEPURAM</div>
+  <div class="dept">Department of Computer Science and Engineering<br>Computer Network Security Laboratory</div>
+  <h1>Experiment 6<br>Host Firewall Configuration and<br>Network Intrusion Detection</h1>
+  <div class="subtitle">UFW · nftables · Snort 3 · Firewall and IDS analysis</div>
+  <div class="cover-meta"><b>Name:</b> Arpit Kumar Singh<br><b>Roll No.:</b> CS23I1022<br><b>Course:</b> Computer Network Security</div>
+  <div class="cover-net"><b>Lab subnet:</b> 192.168.56.0/24<br>Kali: .20 &nbsp;|&nbsp; Ubuntu: .10</div>
+</section>
+
+<h1 class="pb">1. Objective and Lab Setup</h1>
+<div class="status"><b>Execution evidence status — pending.</b> This report contains the configuration, bounded commands, and policy-based expected observations. No Exp 6 VM was running in the available workspace, VirtualBox reported that its kernel driver was unavailable, and Snort was not installed here. Live command output, VM screenshots, counters, alerts, and configuration validation have not been captured. Expected results are not represented as measured output.</div>
+<p>The experiment applies host filtering at the Ubuntu target and observes traffic with Snort 3 in passive IDS mode. Work is restricted to the provided VirtualBox host-only subnet. NAT is used only during installation and must be detached before test traffic is generated.</p>
+<table>
+  <tr><th>Role</th><th>Operating system</th><th>Handout address</th><th>Function</th></tr>
+  <tr><td>Kali attacker</td><td>Kali Linux VM</td><td><code>192.168.56.20</code></td><td>Generates bounded ping, SSH, scan, and HTTP test traffic.</td></tr>
+  <tr><td>Ubuntu target</td><td>Ubuntu Server VM</td><td><code>192.168.56.10</code></td><td>Runs OpenSSH, a web server, UFW or nftables, tcpdump, and Snort 3.</td></tr>
+  <tr><td>Network</td><td>VirtualBox host-only</td><td><code>192.168.56.0/24</code></td><td>Isolated test segment; no bridged adapter.</td></tr>
+</table>
+<div class="info"><b>Addressing note:</b> Exp 5 in the workspace recorded Kali as <code>.10</code> and Ubuntu as <code>.20</code>. This report follows the present handout, which assigns Kali <code>.20</code> and Ubuntu <code>.10</code>.</div>
+
+<h2 class="pb">1.1 Internet phase and Snort source build</h2>
+<p>Install packages and download source archives and the Snort 3 community rules while NAT is temporarily attached. Snort 3 dependencies include CMake, a C++ compiler, libdaq, dnet, Flex, hwloc, LuaJIT, OpenSSL, libpcap, PCRE2, pkg-config, and zlib. The selected archives are Snort 3.13.2.0 and libdaq 3.0.29, listed on the Snort downloads page on this report date.</p>
+<pre>sudo apt update
+sudo apt install -y openssh-server nginx ufw nftables tcpdump \
+  build-essential cmake git autoconf automake libtool pkg-config bison flex \
+  libdumbnet-dev libhwloc-dev libluajit-5.1-dev libssl-dev libpcap-dev \
+  libpcre2-dev zlib1g-dev liblzma-dev libsqlite3-dev uuid-dev libunwind-dev
+
+mkdir -p "$HOME/snort-source" &amp;&amp; cd "$HOME/snort-source"
+curl -fL https://www.snort.org/downloads/snort/libdaq-3.0.29.tar.gz -o libdaq-3.0.29.tar.gz
+curl -fL https://www.snort.org/downloads/snort/snort3-3.13.2.0.tar.gz -o snort3-3.13.2.0.tar.gz
+curl -fL https://www.snort.org/downloads/community/snort3-community-rules.tar.gz \
+  -o snort3-community-rules.tar.gz</pre>
+
+<h2 class="pb">Build libdaq and Snort from source</h2>
+<pre>
+tar -xzf libdaq-3.0.29.tar.gz
+cd libdaq-3.0.29
+./bootstrap &amp;&amp; ./configure --prefix=/usr/local
+make -j"$(nproc)" &amp;&amp; sudo make install &amp;&amp; sudo ldconfig
+
+cd ..
+tar -xzf snort3-3.13.2.0.tar.gz
+cd snort3-3.13.2.0
+./configure_cmake.sh --prefix=/usr/local
+cd build
+make -j"$(nproc)" &amp;&amp; sudo make install &amp;&amp; sudo ldconfig
+snort -V</pre>
+<p>On Kali, install <code>hping3</code>, <code>nmap</code>, and <code>curl</code>. Before removing NAT, verify <code>snort -V</code>, inspect the extracted rules folder, and run <code>hping3 --version</code>. Then detach NAT from both VMs and identify Ubuntu's host-only interface with <code>ip -br addr</code>.</p>
+<div class="status"><b>Evidence to capture on the VMs:</b> installation/version output, extracted <code>snort3-community.rules</code>, both host-only addresses, and the Ubuntu interface name. <span class="pending">Not captured here.</span></div>
+
+<h1 class="pb">2. UFW Host Firewall</h1>
+<p>Run UFW setup on Ubuntu only. Configure defaults and allow rules before enabling the firewall. The SSH rule permits the lab subnet and applies UFW's per-source connection-rate limit. HTTP/HTTPS are allowed; the default incoming policy denies unmatched connections.</p>
+<pre>sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw limit from 192.168.56.0/24 to any port 22 proto tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw logging low
+sudo ufw --force enable
+sudo ufw status verbose
+sudo ufw status numbered</pre>
+
+<h2>2.1 Source restriction and rule editing</h2>
+<p>Temporarily replace the allowed subnet with <code>192.168.56.21/32</code>, which excludes Kali at <code>.20</code>. A connection from Kali to SSH should be denied. Delete the temporary rule and restore the original subnet rule. Capture numbered rules before and after the edit.</p>
+<pre>sudo ufw delete limit from 192.168.56.0/24 to any port 22 proto tcp
+sudo ufw limit from 192.168.56.21/32 to any port 22 proto tcp
+# Attempt SSH from Kali (.20) to Ubuntu (.10) and record the denial.
+sudo ufw delete limit from 192.168.56.21/32 to any port 22 proto tcp
+sudo ufw limit from 192.168.56.0/24 to any port 22 proto tcp
+sudo ufw status numbered
+
+# Demonstrate numbered deletion and insert the restored rule at the top.
+sudo ufw delete &lt;SSH-rule-number&gt;
+sudo ufw insert 1 limit from 192.168.56.0/24 to any port 22 proto tcp
+sudo ufw status numbered</pre>
+
+<h2 class="pb">2.2 Rate-limit and scan evidence</h2>
+<p>UFW's <code>limit</code> rule normally rejects new connections when one source initiates six or more connections within 30 seconds. Eight serial SSH attempts, one second apart, provide a bounded demonstration. Use a short scan and fixed-count SYN probe for other firewall tests.</p>
+<pre># Kali: eight new SSH attempts from the single lab attacker address.
+for n in 1 2 3 4 5 6 7 8; do ssh -o BatchMode=yes -o ConnectTimeout=2 -o ConnectionAttempts=1 exp6-test@192.168.56.10 exit &gt;/dev/null 2&gt;&amp;1 || true; sleep 1; done
+
+# Kali: inspect four target ports; send exactly eight SYN probes.
+sudo nmap -n -Pn -sS -p 22,80,443,4444 --reason 192.168.56.10
+sudo hping3 -S -p 4444 -c 8 -i u500000 192.168.56.10</pre>
+<p>On Ubuntu, review <code>sudo ufw status numbered</code> and recent kernel messages matching <code>UFW</code> or <code>BLOCK</code>. UFW's built-in rules may allow selected ICMP control traffic; Section 6 uses the native nftables policy for the firewall-versus-IDS table.</p>
+<div class="status"><b>UFW evidence:</b> numbered rules, source exclusion/restoration, deletion/insertion, bounded rate-limit attempts, Nmap/hping results, and UFW log lines. <span class="pending">No live output or screenshots are available.</span></div>
+
+<h1 class="pb">3. nftables Host Firewall</h1>
+<p>Disable UFW inside Ubuntu, inspect the current ruleset, and remove only rules that directly conflict with this lab policy. Preserve unrelated tables/chains. Do not modify the host laptop firewall. The complete policy is in <code>exp6/nftables.conf</code>.</p>
+<pre>table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" counter accept
+        ct state established,related counter accept
+        ip saddr 192.168.56.0/24 tcp dport 22 \
+            limit rate 6/minute burst 5 packets counter accept
+        tcp dport { 80, 443 } counter accept
+        limit rate 5/second burst 10 packets \
+            log prefix "nft-lab-drop: " level info
+        counter drop
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}</pre>
+<p>The SSH rule matches only IPv4 sources in <code>192.168.56.0/24</code>; its one nftables token bucket is aggregate across matching packets. Loopback and established/related packets are accepted before new connections. Input defaults to drop, forwarding to drop, and output to accept. Bounded logging precedes the final drop.</p>
+
+<h2 class="pb">3.1 Apply, inspect, edit, and save</h2>
+<pre>sudo ufw disable
+sudo nft list ruleset | tee "$HOME/nft-before-exp6.txt"
+# Review existing target rules. Never run nft flush ruleset.
+sudo install -m 0644 exp6/nftables.conf /etc/nftables.conf
+sudo nft -c -f /etc/nftables.conf
+sudo nft -f /etc/nftables.conf
+sudo systemctl enable --now nftables
+sudo nft -a list ruleset
+
+# After bounded Kali probes, inspect counters and recent log entries.
+sudo nft -a list chain inet filter input
+sudo journalctl -k --since '5 minutes ago' | grep 'nft-lab-drop:' | tail -30</pre>
+<p>Use <code>nft -a list chain inet filter input</code> for live handles. Insert a temporary test rule before the final drop using its current handle, list the chain again, then delete the new handle. Never reuse a stale handle.</p>
+<pre>sudo nft insert rule inet filter input position &lt;DROP_HANDLE&gt; \
+  ip saddr 192.168.56.20 tcp dport 4444 counter drop comment "temporary Exp6 edit"
+sudo nft -a list chain inet filter input
+sudo nft delete rule inet filter input handle &lt;NEW_RULE_HANDLE&gt;
+sudo nft -a list chain inet filter input
+
+# The persistent rules are stored in /etc/nftables.conf.
+sudo install -m 0644 exp6/nftables.conf /etc/nftables.conf
+sudo systemctl enable --now nftables</pre>
+<div class="info"><b>Safe table replacement:</b> If <code>inet filter</code> already exists, inspect it. Replace only a table confirmed to be the previous lab table; never delete a table owned by another service. The supplied file does not flush the global ruleset.</div>
+<div class="status"><b>nftables evidence:</b> pre-state inspection, final rules with handles/counters, inserted/deleted rule, rate-limit results, log prefix, and saved config. <span class="pending">Not captured here.</span></div>
+
+<h1 class="pb">4. Firewall Framework Comparison</h1>
+<table>
+  <tr><th>Framework</th><th>Architecture and syntax</th><th>Performance model</th><th>IPv6</th><th>Current status</th></tr>
+  <tr><td><b>UFW</b></td><td>High-level userspace Netfilter manager. Readable commands such as <code>ufw allow 443/tcp</code> translate into lower-level rules.</td><td>No separate per-packet engine; packet cost comes from generated kernel rules.</td><td>Supported when IPv6 is enabled in UFW configuration.</td><td>Common Ubuntu firewall frontend for straightforward host policies.</td></tr>
+  <tr><td><b>iptables</b></td><td>Userspace interface to Netfilter tables/chains; e.g. <code>-A INPUT -p tcp --dport 22 -j ACCEPT</code>.</td><td>Traditional chains evaluate rules in order; long linear lists can require more checks. Many current systems use an nftables compatibility backend.</td><td>Historically a separate <code>ip6tables</code> interface.</td><td>Still used by legacy scripts and for compatibility; nftables is the newer framework.</td></tr>
+  <tr><td><b>nftables</b></td><td>Native Netfilter framework with one <code>nft</code> tool, tables/chains/sets, and expression syntax. The <code>inet</code> family handles IPv4 and IPv6 in one ruleset.</td><td>Maps and sets can reduce repeated linear lookups for suitable rulesets; no universal speed ranking without workload-specific benchmarks.</td><td>Unified dual-stack policy with <code>inet</code>.</td><td>Modern upstream successor to iptables, ip6tables, arptables, and ebtables.</td></tr>
+  <tr><td><b>bpfilter</b></td><td>eBPF packet-filtering project with a rule CLI, distinct from classic iptables syntax.</td><td>eBPF/XDP can filter efficiently at selected hooks; results depend on hook, program, NIC, and workload.</td><td>Protocol coverage depends on configured BPF rules/program.</td><td>The earlier in-kernel implementation was removed upstream; a separate eBPF project is under development and is not the default Linux firewall stack.</td></tr>
+</table>
+<p class="small">Performance entries describe architecture, not measurements from this experiment. UFW, Netfilter/nftables, and bpfilter statements are based on their project documentation and current implementation status.</p>
+
+<h1 class="pb">5. Snort 3 Configuration and Rules</h1>
+<h2>5.1 Sniffer and packet logging modes</h2>
+<p>Verify <code>snort -V</code>, identify Ubuntu's host-only interface, and replace <code>IFACE</code> below with its actual name. The first command prints a bounded sample; the second writes 100 packets as pcap.</p>
+<pre>snort -V
+ip -br addr
+sudo snort -i IFACE -v -n 50
+sudo mkdir -p /var/log/snort
+sudo snort -i IFACE -L pcap -n 100 -l /var/log/snort
+sudo ls -lh /var/log/snort</pre>
+
+<h2 class="pb">5.2 Network variables and local rules</h2>
+<p>In the shipped Lua configuration, set <code>HOME_NET</code> to the Ubuntu target and <code>EXTERNAL_NET</code> to its complement. Preserve the other shipped modules and insert the local rule include in the existing <code>ips</code> table.</p>
+<pre>HOME_NET = '192.168.56.10'
+EXTERNAL_NET = '!' .. HOME_NET</pre>
+<h3 class="pb">Contents of local.rules</h3>
+<p>Save these rules as <code>/usr/local/etc/snort/rules/local.rules</code>. SIDs 1000001–1000004 are local IDs. The SYN rule alerts when the count exceeds five matches from one source within ten seconds: the sixth SYN crosses the threshold.</p>
+<pre>alert icmp $EXTERNAL_NET any -&gt; $HOME_NET any (
+    msg:"LAB ICMP echo request to target";
+    itype:8;
+    classtype:icmp-event;
+    sid:1000001;
+    rev:1;
+)
+
+alert tcp $EXTERNAL_NET any -&gt; $HOME_NET any (
+    msg:"LAB repeated TCP SYN scan-like activity";
+    flags:S;
+    detection_filter:track by_src,count 5,seconds 10;
+    classtype:network-scan;
+    sid:1000002;
+    rev:1;
+)
+
+alert tcp $EXTERNAL_NET any -&gt; $HOME_NET 22 (
+    msg:"LAB TCP connection attempt to SSH";
+    flags:S;
+    classtype:attempted-recon;
+    sid:1000003;
+    rev:1;
+)
+</pre>
+
+<h3 class="pb">HTTP traversal rule</h3>
+<pre>
+alert tcp $EXTERNAL_NET any -&gt; $HOME_NET 80 (
+    msg:"LAB HTTP directory traversal pattern in raw URI";
+    flow:to_server,established;
+    http_raw_uri;
+    content:"../";
+    classtype:web-application-attack;
+    sid:1000004;
+    rev:1;
+)</pre>
+<div class="info"><b>Traversal matching:</b> Snort 3's normalized <code>http_uri</code> removes directory traversal components during URI normalization. This rule inspects <code>http_raw_uri</code> so a literal <code>../</code> remains available for matching.</div>
+
+<h2 class="pb">5.3 Validate, load community rules, and run IDS mode</h2>
+<p>Add the local rule and extracted community file in the existing <code>ips.rules</code> multiline include block. Preserve other shipped IPS settings and variables.</p>
+<pre>ips =
+{
+    enable_builtin_rules = true,
+    variables = default_variables,
+    rules = [[
+        include /usr/local/etc/snort/rules/local.rules
+        include /usr/local/etc/snort/rules/community/snort3-community.rules
+    ]]
+}
+
+sudo snort -T -c /usr/local/etc/snort/snort.lua
+sudo snort -c /usr/local/etc/snort/snort.lua -i IFACE -A alert_fast -q \
+  2&gt;&amp;1 | tee "$HOME/snort-exp6-alerts.txt"</pre>
+
+<h2 class="pb">5.4 Bounded triggers from Kali</h2>
+<pre># Four ICMP echo requests only.
+ping -c 4 192.168.56.10
+
+# Scan only ports 1–20, capped at four probes per second.
+sudo nmap -n -Pn -sS -p 1-20 --max-rate 4 --reason 192.168.56.10
+
+# One SSH attempt.
+ssh -o BatchMode=yes -o ConnectTimeout=3 -o ConnectionAttempts=1 \
+  exp6-test@192.168.56.10 exit
+
+# Preserve the traversal path in the request.
+curl --path-as-is -i http://192.168.56.10/../../etc/passwd</pre>
+<p>Record the actual alert message, SID, source/destination, and test. Expected custom events are an ICMP echo request, repeated SYN activity once the threshold is crossed, an SSH SYN, and an HTTP raw URI traversal pattern.</p>
+<div class="status"><b>Snort evidence:</b> version, sniffer output, pcap file, Lua settings, local rules, successful <code>snort -T</code>, custom-rule alerts, and community-rule validation/alerts. <span class="pending">None was generated in this workspace.</span></div>
+
+<h1 class="pb">6. Firewall and IDS Behaviour</h1>
+<p>Keep nftables active while Snort runs passively on Ubuntu's host-only interface. Repeat one ping, one SSH attempt, and one HTTP traversal request from Kali. This table records the <b>policy-based expected result</b>; replace it with measured VM observations after testing.</p>
+<p>Before the paired checks, wait at least 60 seconds after the last SSH rate-limit probe so the aggregate nftables token bucket can refill. Then make one SSH attempt from Kali.</p>
+<table>
+  <tr><th>Test</th><th>Firewall action (expected)</th><th>Snort alert (expected)</th><th>Explanation</th></tr>
+  <tr><td>ICMP ping, Kali <code>.20</code> to Ubuntu <code>.10</code></td><td>Blocked</td><td>Yes</td><td>Input policy drops echo-request because no ICMP accept rule is present. Snort can inspect the arriving frame before the IP input filtering decision.</td></tr>
+  <tr><td>One SSH attempt from Kali</td><td>Allowed by policy</td><td>Yes</td><td><code>.20</code> is inside <code>192.168.56.0/24</code>, and one attempt is below the replenished nft aggregate limit. The rule alerts on the initial SYN. Authentication is separate from firewall action.</td></tr>
+  <tr><td>HTTP traversal request to port 80</td><td>Allowed</td><td>Yes</td><td>TCP port 80 is permitted. Snort's HTTP inspector exposes the raw URI and the custom rule matches literal <code>../</code>.</td></tr>
+</table>
+
+<h2>6.1 Why an IDS can alert on a dropped packet</h2>
+<p>A firewall decides whether traffic continues through the host network stack to a local service. A passive IDS observes packets and evaluates signatures; it does not block traffic. On Linux, packet sockets receive incoming frames before they are passed to the kernel's higher-level protocol handlers, and packet sockets are not subject to the normal input/output firewall chains. Snort can therefore inspect a frame and raise an alert before nftables later drops the packet at the input hook. This assumes Snort is attached to the correct interface and its capture path receives that traffic.</p>
+<p>The firewall action and IDS alert answer separate questions: whether the host accepts traffic, and whether observed traffic matches a detection rule. An alert can accompany an allowed or blocked packet.</p>
+<div class="status"><b>Observed-results status:</b> these rows are reasoned from the supplied policy and rules, not measurements. Replace “expected” with actual firewall counters/logs and Snort alert evidence before presenting this as experimental data.</div>
+
+<h1 class="pb">7. Evidence Checklist and Conclusion</h1>
+<p>Capture cropped screenshots directly from the VM terminals. Keep the command and relevant result visible while removing unrelated desktop content.</p>
+<ol>
+  <li>Ubuntu Snort version and community-rule file; Kali hping3 version; host-only addresses and NAT removed.</li>
+  <li>Snort sniffer output and packet-logging output, with the created pcap filename.</li>
+  <li>UFW defaults/rules, numbered rules, temporary SSH source exclusion, restored rule, and rate-limit evidence.</li>
+  <li>UFW Nmap/hping probes and relevant UFW log lines.</li>
+  <li>nftables pre-state inspection, final rules with handles/counters, temporary insert/delete, log prefix, and saved <code>/etc/nftables.conf</code>.</li>
+  <li>Snort network variables, local rules, <code>snort -T</code> success, alerts, and community-rule validation.</li>
+  <li>With nftables active, ping/SSH/HTTP results paired with nftables logs/counters and Snort alerts.</li>
+</ol>
+<h2>Conclusion</h2>
+<p>The configuration shows the distinct roles of host filtering and passive intrusion detection. UFW provides concise management commands; nftables expresses the host policy with chains and rate limits; Snort inspects traffic and records alerts. The final measured conclusion depends on executing the commands on the assigned VMs and attaching the listed evidence.</p>
+<h2>References</h2>
+<p class="small">1. Snort 3 installation/build guide: <a href="https://docs.snort.org/start/installation">docs.snort.org/start/installation</a>.<br>
+2. Snort rule includes and loading: <a href="https://docs.snort.org/start/rules">docs.snort.org/start/rules</a>.<br>
+3. Snort detection_filter: <a href="https://docs.snort.org/rules/options/post/detection_filter">detection_filter guide</a>.<br>
+4. Snort HTTP URI/raw URI normalization: <a href="https://docs.snort.org/rules/options/payload/http/uri">HTTP URI guide</a>.<br>
+5. Snort 3 packet logging and command line: <a href="https://github.com/snort3/snort3/blob/master/doc/user/snort_user.text">Snort 3 User Manual</a>.<br>
+6. Ubuntu UFW syntax, rate limits, logging, IPv6, numbering: <a href="https://manpages.ubuntu.com/manpages/noble/man8/ufw.8.html">Ubuntu 24.04 ufw(8)</a>.<br>
+7. Netfilter nftables architecture: <a href="https://netfilter.org/projects/nftables/">Netfilter nftables project</a>.<br>
+8. nftables rate limiting: <a href="https://wiki.nftables.org/wiki-nftables/index.php/Rate_limiting_matchings">Rate limiting matchings</a>.<br>
+9. Linux packet socket receive ordering: <a href="https://www.man7.org/linux/man-pages/man7/packet.7.html">packet(7)</a>.<br>
+10. Snort 3 downloads and community rules: <a href="https://snort.org/downloads">snort.org/downloads</a>.<br>
+11. Separate bpfilter project: <a href="https://github.com/meta/bpfilter">github.com/meta/bpfilter</a>.<br>
+12. Linux kernel commit removing the earlier in-kernel bpfilter implementation: <a href="https://github.com/torvalds/linux/commit/98e20e5e13d2811898921f999288be7151a11954">torvalds/linux commit 98e20e5</a>.</p>
+
+</body>
+</html>

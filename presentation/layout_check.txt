@@ -1,0 +1,1 @@
+PASS: 14 slides; all shapes inside slide bounds; all text fits estimated layout.

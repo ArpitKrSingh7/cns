@@ -1,0 +1,484 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+% Explicit Latin Modern shapes allow compilation with the available offline bundle.
+% These fonts also ship with standard TeX installations.
+\DeclareFontShape{TU}{lmr}{m}{n}{<-> "[lmroman10-regular]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{b}{n}{<-> "[lmroman10-bold]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{bx}{n}{<-> "[lmroman10-bold]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmr}{m}{it}{<-> "[lmroman10-italic]:mapping=tex-text;"}{}
+\DeclareFontShape{TU}{lmtt}{m}{n}{<-> "[lmmono10-regular]"}{}
+\definecolor{navy}{HTML}{15385E}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy,pdftitle={CNS10: Understanding BPSO-AHDL-IDS},pdfauthor={Team CNS10}}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.7em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist[itemize]{label=--,leftmargin=18pt,itemsep=4pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=21pt,itemsep=5pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{5pt}
+\newcommand{\Fone}{F\textsubscript{1}}
+\pdfstringdefDisableCommands{\def\Fone{F1}\def\textsubscript#1{#1}}
+\newcommand{\src}[1]{{\small\textit{Source in the supplied paper: #1.}}}
+\newcommand{\takeaway}[1]{\par\smallskip\noindent\fbox{\parbox{0.96\linewidth}{\textbf{Remember:} #1}}\par\smallskip}
+\newcommand{\papfig}[3]{\begin{center}\includegraphics[width=#2\linewidth]{assets/#1}\par\smallskip{\small #3}\end{center}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+{\color{navy}\large CS6103 --- Computer and Network Security\par}
+\vspace{17mm}
+{\color{navy}\Huge\bfseries Understanding\\[4mm] BPSO-AHDL-IDS\par}
+\vspace{9mm}
+{\Large A simple-language research-paper study guide\par}
+\vspace{10mm}
+{\large\bfseries Binary Particle Swarm Optimization-Based Automated Hybrid Deep Learning Model for Intrusion Detection of Internet of Things\par}
+\vspace{7mm}
+{Kang-Di Lu, Yao-Wei Yang, Guo-Qiang Zeng, Chen Peng,\\Guang-Gang Geng, and Jian Weng\par}
+\vspace{5mm}
+{IEEE Transactions on Automation Science and Engineering,\\vol. 22, pp. 15859--15877, 2025\par}
+{DOI: \href{https://doi.org/10.1109/TASE.2025.3572510}{10.1109/TASE.2025.3572510}\par}
+\vspace{13mm}
+{\Large\color{navy}\bfseries Team CNS10\par}
+\vspace{4mm}
+{CS23I1019 --- Abdur Rahim\\
+CS23I1022 --- Arpit Kumar Singh\\
+CS23I1007 --- GOSALA BUELA\par}
+\vspace{9mm}
+{Department of Computer Science and Engineering\\IIITDM Kancheepuram\par}
+\vfill
+\begin{minipage}{0.94\linewidth}
+\small This guide explains the attached paper and accompanies the 14-slide seminar presentation. Technical claims, numbers, figures, and references come from that paper. Plain-language explanations clarify its concepts; they do not report new experiments. Unspecified settings and internal inconsistencies are identified explicitly. Figures are reproduced from Lu et al., \copyright\ 2025 IEEE, for attribution in this academic seminar.
+\end{minipage}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\section{The paper in simple words}
+An Internet-of-Things (IoT) system contains connected devices that collect and exchange information. These systems can be used in healthcare, transport, power networks, industrial processes, and other services. The paper explains that devices with limited resources, especially devices deployed in unattended places, are vulnerable to cyber-attacks.
+
+An \textbf{intrusion detection system (IDS)} examines data to identify malicious or abnormal behavior. The authors study how to design a deep learning model that performs this task well across different IoT datasets.
+
+\subsection{The problem the authors want to solve}
+Deep learning models contain many choices. A designer must decide how many layers to use, how large the layers should be, which training optimizer to use, and what learning rate to select. A hybrid model combines different neural-network types, making the number of possible choices even larger.
+
+The authors explain that manually trying these choices is expensive and depends heavily on expertise in deep learning and IoT security. Trying only a small part of the available combinations can produce a suboptimal model. A model designed for one scenario can also require redesign when the scenario changes.
+
+\subsection{The research gap and motivation}
+The paper reviews manually designed single models, manually designed hybrid models, and automated deep learning methods. Its central gap is the lack of systematic \textbf{joint automated optimization of hybrid architecture and training hyper-parameters} for IoT intrusion detection. Much of the earlier automated work targets single deep learning models.
+
+The motivation is to combine CNN and RNN strengths while reducing manual model design. Binary particle swarm optimization (BPSO) is used to search the discrete model-design space without needing a gradient of the architecture choices.
+
+\subsection{The proposed answer}
+The method is called \textbf{BPSO-AHDL-IDS}. It represents a possible hybrid model as a binary string, trains and evaluates the corresponding model, and uses BPSO to improve the candidate choices. The resulting model is evaluated on Bot-IoT, ToN-IoT, Gas Pipeline, and SWaT.
+
+\takeaway{The paper automates the choice of a CNN--RNN model and its training settings. The optimization algorithm chooses the design; neural-network training learns the weights.}
+\src{Sections I, II, IV, V; contributions in Section I}
+
+\clearpage
+\section{Terms you need before reading the method}
+\begin{description}[leftmargin=0pt,labelwidth=0pt,labelsep=0pt,style=nextline]
+\item[Architecture] The arrangement and types of neural-network layers. In this paper, the architecture includes convolutional and recurrent components.
+\item[Weights] Numerical values learned inside a fixed model during training. The paper trains these by minimizing cross-entropy loss.
+\item[Hyper-parameters] Choices that control the model or training procedure. The paper optimizes batch size, learning rate, and optimizer type, as well as architectural choices.
+\item[Batch size] The number of samples grouped together for a training update.
+\item[Learning rate] A setting that controls the size of training updates.
+\item[Epoch] One training pass over the training data. The paper uses fewer epochs to evaluate search candidates and more epochs for final training.
+\item[Particle] One candidate model design, encoded as a string of zeros and ones.
+\item[Population / swarm] The collection of candidate particles considered together.
+\item[Generation] One stage of evaluating and updating the candidate population.
+\item[Fitness] The score used to judge a candidate. Here, it is the validation \Fone-score.
+\end{description}
+
+\subsection{Why CNN and RNN are combined}
+The convolutional neural network (CNN) extracts useful features from the input. Pooling compresses representations and removes unnecessary information. A recurrent neural network (RNN) has an internal state, which helps it learn dependencies across a sequence.
+
+The paper considers a simple RNN and the LSTM and GRU variants. LSTM is designed to handle long- and short-term dependencies; GRU provides a simpler gated alternative. The search can choose among these recurrent options, and the encoded recurrent-layer choices also include a linear layer.
+
+The authors argue that a hybrid can use these complementary capabilities. This does not mean one fixed CNN--LSTM architecture is used for every dataset: the search can select different combinations.
+
+\takeaway{Architecture describes the model's structure; weights are learned inside that structure. BPSO searches structures and training settings, while the training optimizer updates weights.}
+\src{Sections III--V; Figs. 1--3; Eqs. (13)--(15)}
+
+\clearpage
+\section{The complete workflow}
+\papfig{paper_fig04.png}{0.94}{Original paper Fig. 4: overall BPSO-AHDL-IDS framework. Lu et al., IEEE, 2025.}
+\begin{enumerate}
+\item Prepare the dataset and distinguish training, validation, and test sets.
+\item Initialize binary particles, each describing one possible hybrid model.
+\item Decode each particle, build its CNN--RNN model, and train its weights.
+\item Calculate its validation \Fone-score and use that score as fitness.
+\item Update the personal best and global best, then update the particles.
+\item After the generation limit, select the best design and evaluate the final model.
+\end{enumerate}
+\src{Sections IV--V; Fig. 4; Algorithms 1--4}
+
+\clearpage
+\section{What exactly does the search choose?}
+\subsection{Training settings}
+The encoded training settings are \textbf{batch size, optimizer type, and learning rate}. The optimizer options listed in the paper are SGD, momentum, Nesterov, Adagrad, Adamax, Adam, RMSprop, and Adadelta.
+
+\subsection{CNN architecture}
+For each convolutional layer, the paper encodes:
+\begin{itemize}
+\item the same/valid choice, described as pooling type but explained in terms of padding;
+\item number of kernels and kernel size;
+\item pooling size and activation function.
+\end{itemize}
+The activation options are sigmoid, tanh, ReLU, and none. The number of CNN layers is also represented in the candidate design.
+
+\subsection{Recurrent architecture}
+For each recurrent component, the encoded choices include:
+\begin{itemize}
+\item type: simple RNN, LSTM, GRU, or linear;
+\item number of neurons and activation function;
+\item regularization choice: L1, L2, both, or none;
+\item dropout probability.
+\end{itemize}
+The number of recurrent layers is also part of the design. The paper discusses limiting layer counts through encoding and including regularization to address overfitting. It nevertheless acknowledges that model complexity is not an optimization objective.
+
+\papfig{paper_fig03.png}{0.85}{Original paper Fig. 3: hybrid model and choices to be optimized. Lu et al., IEEE, 2025.}
+\src{Section IV; Eqs. (13)--(15); Section V-D}
+
+\clearpage
+\section{How a binary string represents a model}
+An architecture choice is converted to a small group of bits. The groups are joined into one particle. Decoding reverses this process: it translates the bits back into model and training choices.
+
+\papfig{paper_fig05.png}{0.70}{Original paper Fig. 5: binary encoding and worked examples. Lu et al., IEEE, 2025.}
+The paper gives four recurrent-type choices, so it uses two bits: \texttt{00} for simple RNN, \texttt{01} for LSTM, \texttt{10} for GRU, and \texttt{11} for linear. In Fig. 5(b), its illustrated training choices decode to a batch size of \textbf{2048}, the \textbf{momentum} optimizer, and learning rate \textbf{0.0001}.
+
+The encoding example also lists batch-size choices 256, 512, 1024, and 2048. The learning-rate choices are 0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01, and 0.05. These are the illustrated search options, not the final settings for every dataset.
+
+\takeaway{A particle describes a possible model. It is not a network-traffic sample and does not directly encode the model's learned weights.}
+\src{Section V-B; Fig. 5; Algorithm 2; Eq. (16)}
+
+\clearpage
+\section{How BPSO improves the candidate models}
+\subsection{Personal best and global best}
+Each particle remembers the best design it has found: its \textbf{personal best}. The swarm also remembers the best design found by any particle: the \textbf{global best}. Better means a higher validation \Fone-score.
+
+\subsection{The velocity update}
+The velocity is an internal search value. In plain notation, Eq. (17) combines:
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{new velocity = inertia contribution + personal-best contribution + global-best contribution}}
+\end{center}
+The personal-best contribution is scaled by c1 and a random number; the global-best contribution is scaled by c2 and another random number. The inertia weight decreases linearly during the search. Table III sets its upper and lower bounds to 0.8 and 0.4, and sets c1 = c2 = 1.5.
+
+\subsection{Turning the velocity into a binary choice}
+Eq. (21) uses a sigmoid transfer function:
+\begin{center}\texttt{s(v) = 1 / (1 + exp(-v))}\end{center}
+The algorithm draws a random number from zero to one. If that number is no greater than s(v), the new bit becomes 1; otherwise, the bit becomes 0. This is the binary-position update in Eq. (20).
+
+For out-of-range velocities, the printed Eq. (19) resets the value to a random number in [0, 1]. The surrounding prose also discusses resetting within the velocity bounds. This is an internal description difference in the paper; it should not be silently resolved into a claimed implementation setting.
+
+\papfig{paper_fig06.png}{0.99}{Original paper Fig. 6: an illustrative update changes a GRU choice to LSTM. Lu et al., IEEE, 2025.}
+\takeaway{BPSO repeatedly changes the model recipe. Training and validation reveal whether each recipe works well. It does not guarantee finding a global optimum.}
+\src{Section V-D; Algorithm 4; Eqs. (17)--(21); Table III}
+
+\clearpage
+\section{Experimental setup and what is not specified}
+The following settings are reported in the paper. They are not inferred from common practice.
+\begin{center}\small
+\begin{tabular}{p{0.37\linewidth}p{0.56\linewidth}}
+\hline\textbf{Item}&\textbf{Reported setting}\\\hline
+Hardware&Four GTX 1080Ti GPUs\\
+Software&Python 3.8.10; PyTorch 1.8.2; NumPy 1.19.3; Pandas 1.3.1\\
+Normalization&Min--max for Bot-IoT, ToN-IoT, SWaT; L2 for Gas Pipeline\\
+Data balancing&No explicit balancing method employed\\
+Dataset partitions&Training, validation, and test sets\\
+Weight training&Minimize cross-entropy loss\\
+Search fitness&Maximize validation \Fone-score\\
+Population / generation limit&20 / 30 for Bot-IoT, ToN-IoT, Gas Pipeline; 30 / 20 for SWaT\\
+Epochs per candidate in search&30 (TE1)\\
+Final training epochs&200 (TE2)\\
+Inertia bounds&Upper 0.8; lower 0.4\\
+Velocity bounds&Upper 10; lower --10\\
+Acceleration constants&c1 = 1.5; c2 = 1.5\\\hline
+\end{tabular}\end{center}
+
+The authors use a shorter training budget during search because fully training every candidate would cost substantial time and computation. They use longer final training to report the selected model's results. The population sizes and generation limits are selected through trial and error for the datasets.
+
+\subsection{Do not fill in missing settings}
+The paper does not give numerical training/validation/test split percentages, a clear split sampling strategy, random seeds, or a macro/micro/weighted averaging convention for its multiclass metrics. It also does not provide an experimental runtime, latency, or energy table.
+
+The training set trains weights, the validation set judges candidates, and the test set is used to illustrate final performance. That separation is described; exact split sizes are not supplied.
+
+\src{Sections IV, V-C, VI opening paragraph, VI-B, VI-D; Table III}
+
+\clearpage
+\section{The four datasets}
+\begin{center}
+\begin{tabular}{lrrr}
+\hline\textbf{Dataset}&\textbf{Samples}&\textbf{Features}&\textbf{Classes}\\\hline
+Bot-IoT&6,706,455&10&5\\
+ToN-IoT&461,043&44&10\\
+Gas Pipeline&97,019&26&8\\
+SWaT&944,919&51&2\\\hline
+\end{tabular}\end{center}
+These are the source paper's Table II statistics. They are not training-set or test-set sizes.
+
+\subsection{Bot-IoT}
+The paper describes Node-red simulation of IoT device behavior. Attack categories include denial of service (DoS), distributed denial of service (DDoS), reconnaissance, and theft. This dataset represents botnet-related IoT security scenarios. Its original dataset reference is [13] in the paper.
+
+\subsection{ToN-IoT}
+The dataset contains telemetry data, operating-system logs, and IoT network traffic. The paper states that it comes from a realistic network at the Cyber Range and IoT Labs at UNSW Canberra. It is used to demonstrate multiclass intrusion detection. The dataset reference is [62].
+
+\subsection{Gas Pipeline}
+The data is collected using a network logger in a supervisory control and data acquisition (SCADA) environment. The described pipeline testbed includes an airtight pipeline, pressure meter, and solenoid-controlled relief valve. A PID controller maintains pressure. Features include network-traffic fields and content fields. The dataset reference is [63].
+
+\subsection{SWaT}
+The Secure Water Treatment dataset comes from a water-treatment testbed. The paper describes seven days of normal operation and four days involving 36 attacks. It represents a cyber-physical industrial setting. The dataset reference is [64].
+
+\takeaway{The authors choose these datasets to cover different IoT and industrial scenarios. Table II lists eight Gas Pipeline classes, while the reported Gas Pipeline confusion matrix and discussion use binary normal/attack detection. The paper does not clearly explain that conversion.}
+\src{Table II; Section VI-B; Section VI-D3; Fig. 16}
+
+\clearpage
+\section{Understanding the evaluation metrics}
+The paper defines a positive sample as malicious or abnormal and a negative sample as normal.
+\begin{itemize}
+\item \textbf{True positive (TP):} an attack correctly identified as an attack.
+\item \textbf{True negative (TN):} normal activity correctly identified as normal.
+\item \textbf{False positive (FP):} normal activity incorrectly identified as an attack.
+\item \textbf{False negative (FN):} an attack incorrectly identified as normal.
+\end{itemize}
+
+\subsection{Accuracy (ACC)}
+\begin{center}\texttt{ACC = (TP + TN) / (TP + FP + FN + TN)}\end{center}
+Accuracy describes the fraction of all decisions that are correct.
+
+\subsection{Precision (PRE)}
+\begin{center}\texttt{PRE = TP / (TP + FP)}\end{center}
+Precision asks: of the samples labeled as attacks, how many are really attacks? A false alarm increases the denominator without increasing the numerator.
+
+\subsection{Recall (REC)}
+\begin{center}\texttt{REC = TP / (TP + FN)}\end{center}
+Recall asks: of the actual attacks, how many does the detector find? Missed attacks reduce recall.
+
+\subsection{\Fone-score}
+\begin{center}\texttt{F1 = 2 * PRE * REC / (PRE + REC)}\end{center}
+The \Fone-score balances precision and recall. The authors choose it as the fitness function because it gives a more comprehensive view when data is imbalanced.
+
+\subsection{How to read the reported decimal scores}
+A reported score of 0.9832 corresponds to 98.32\%. The slides keep scores as decimals so they match the source tables. Do not confuse decimal differences with percentage-point differences.
+
+For multiclass datasets, the paper does not identify the averaging convention. Therefore, the guide preserves each reported score independently. Recomputing the printed \Fone-values from the printed aggregate precision and recall is not a reliable way to replace them.
+
+\takeaway{High accuracy alone does not explain false alarms or missed attacks. Read precision, recall, and \Fone\ together.}
+\src{Section VI-A; Eqs. (22)--(25)}
+
+\clearpage
+\section{The reported results}
+\begin{center}
+\begin{tabular}{lrrrr}
+\hline\textbf{Dataset}&\textbf{ACC}&\textbf{PRE}&\textbf{REC}&\textbf{\Fone}\\\hline
+Bot-IoT&0.9832&0.9700&0.9724&0.9712\\
+ToN-IoT&0.9959&0.9788&0.9822&0.9804\\
+Gas Pipeline&0.9897&0.9843&0.9650&0.9744\\
+SWaT&0.9992&0.9962&0.9969&0.9965\\\hline
+\end{tabular}\end{center}
+\textbf{Source distinction:} Bot-IoT, ToN-IoT, and Gas Pipeline values come from Tables IV, VI, and VII. SWaT precision, recall, and \Fone\ come from Table VIII. SWaT accuracy 0.9992 is reported in Table IX, rather than Table VIII or the abstract.
+
+\subsection{What the rankings actually show}
+\begin{itemize}
+\item \textbf{Bot-IoT:} first in ACC, REC, and \Fone; third in PRE.
+\item \textbf{ToN-IoT:} first in ACC and reported \Fone; second in REC and fourth in PRE.
+\item \textbf{Gas Pipeline:} first in ACC, PRE, and reported \Fone; second in REC.
+\item \textbf{SWaT:} first in PRE, REC, and \Fone\ among the methods in Table VIII.
+\end{itemize}
+These rankings refer to the source tables and available reported entries. Some comparison methods have missing values. They are not rankings against every IDS in the literature.
+
+\papfig{paper_table09.png}{0.99}{Original paper Table IX: BGA and BPSO comparisons, including SWaT accuracy. Lu et al., IEEE, 2025.}
+\takeaway{The results support strong overall performance. They do not show that BPSO-AHDL-IDS wins every metric on every dataset.}
+\src{Tables IV, VI--IX; Section VI-D}
+
+\clearpage
+\section{Comparisons with existing methods}
+The presentation selects one baseline per dataset to make the comparison readable. The table below retains the exact reported \Fone\ values and source reference numbers. It is a selection of reported methods, not an exhaustive ranking.
+
+\begin{center}\small
+\begin{tabular}{llrrr}
+\hline\textbf{Dataset}&\textbf{Selected method}&\textbf{Baseline \Fone}&\textbf{BGA \Fone}&\textbf{BPSO \Fone}\\\hline
+Bot-IoT&Bi-LSTM [66]&0.9602&0.9581&0.9712\\
+ToN-IoT&FedHealth [70]&0.9790&0.9736&0.9804\\
+Gas Pipeline&LightGBM [79]&0.9293&0.9678&0.9744\\
+SWaT&ESN [84]&0.9900&0.9954&0.9965\\\hline
+\end{tabular}\end{center}
+
+\subsection{Exceptions that matter}
+On Bot-IoT, VCDL has precision \textbf{0.9752}, above BPSO-AHDL-IDS's \textbf{0.9700}. On ToN-IoT, DPE-TIATI has recall \textbf{0.9945}, above \textbf{0.9822}; its precision and \Fone\ are not reported in Table VI. On Gas Pipeline, LSTM recall is \textbf{0.9675}, above \textbf{0.9650}.
+
+These details explain why ``better or competitive performance'' is more faithful than claiming universal superiority.
+
+\subsection{Does BPSO beat the binary genetic algorithm?}
+Table IX compares BPSO-AHDL-IDS with BGA-AHDL-IDS. BPSO has the higher reported \Fone\ on all four datasets. However, BGA has higher Bot-IoT accuracy (0.9833 versus 0.9832) and precision (0.9859 versus 0.9700). BGA also has higher SWaT precision (0.9964 versus 0.9962). The authors describe the SWaT results as similar and BPSO's overall advantage as slight.
+
+\subsection{What do the statistical tests say?}
+Table V gives Friedman and Quade comparisons for the Bot-IoT methods. BPSO-AHDL-IDS has the best ranks, \textbf{1.5} and \textbf{1.8}. The reported p-values are \textbf{0.0013} and \textbf{0.00012}, respectively. The authors interpret this as supporting significant performance differences.
+
+These are the paper's reported statistical comparisons. They are not per-dataset confidence intervals, and this guide does not claim a separately established pairwise advantage over every method.
+
+\src{Tables IV--IX; Sections VI-D1--D5}
+
+\clearpage
+\section{What the results teach us}
+\subsection{The evolutionary search improves the candidates}
+Figures 7--10 show distributions of candidate fitness and the best fitness across generations. The paper describes the population becoming more stable as the search proceeds. It reports the best results at generations 8 for Bot-IoT, 21 for ToN-IoT, 11 for Gas Pipeline, and 16 for SWaT.
+
+\papfig{paper_fig10.png}{0.99}{Original paper Fig. 10: evolutionary trajectory for SWaT. The x-axis is generation and the y-axis is \Fone-score. Lu et al., IEEE, 2025.}
+The early population is random, so later generations can differ sharply from it. The authors also discuss local optima and explain that the best particle can be selected even when another particle gets stuck. These observations support convergence of the reported runs; they do not establish a universal convergence guarantee.
+
+\subsection{Overall scores can hide difficult classes}
+The Bot-IoT confusion-matrix discussion notes poorer detection of \textbf{Theft} than the other attack classes. The ToN-IoT discussion identifies \textbf{Mitm} as a difficult class and attributes its poorer performance to the small number of samples. Therefore, aggregate scores should be read together with class-level behavior.
+
+The paper says no explicit balancing method is used. It argues that automated model design can partly adapt to imbalanced data; that is not the same as applying a sampling or balancing algorithm.
+
+\subsection{Different datasets can need different models}
+Figures 11, 13, 15, and 17 show dataset-specific optimized models. This supports the authors' motivation for automated design: changing the dataset can call for a different architecture or different training settings.
+
+\takeaway{The experiment evaluates an automated design procedure across different scenarios. It does not establish that one fixed model, without further optimization, works equally well in every new IoT environment.}
+\src{Section VI-C; Figs. 7--18; Sections VI-D1 and VI-D2}
+
+\clearpage
+\section{Limitations, conclusion, and stated future work}
+\subsection{Limitations acknowledged in the paper}
+\begin{itemize}
+\item \textbf{Search cost:} BPSO evaluates many models, making optimization computationally demanding. The authors describe offline training before online deployment.
+\item \textbf{Model size:} complexity is not included in the fitness objective, so the selected model is not sufficiently lightweight.
+\item \textbf{Deployment:} IoT device heterogeneity, limited processing and memory, energy use, and real-time requirements create practical challenges.
+\item \textbf{Class-level difficulties:} the paper discusses weaker Theft and Mitm detection, including limited Mitm samples.
+\end{itemize}
+
+\subsection{Additional reporting limits to recognize}
+The missing split ratios, random seeds, multiclass averaging convention, and measured deployment runtime restrict how precisely a reader can reproduce or interpret the experiments. These are observations about the paper's reporting; they are not presented as claims made by the authors.
+
+The Gas Pipeline class-count mismatch, the apparently interchanged Bot-IoT and ToN-IoT URLs, and the velocity-reset wording difference are also preserved as source ambiguities. The guide does not use outside information to silently correct the paper.
+
+\subsection{The authors' conclusion}
+The authors conclude that binary encoding and BPSO can automatically design CNN--RNN hybrid models for IoT intrusion detection. Evaluation on four datasets shows better or at least competitive performance in accuracy, precision, recall, and \Fone-score compared with the methods they report.
+
+\subsection{Future directions explicitly stated in Section VII}
+\begin{enumerate}
+\item Develop lightweight hybrid models by including the \textbf{number of parameters} as a fitness objective.
+\item Combine the method with \textbf{decision fusion} to enable direct online deployment, referring to source [86].
+\item Investigate other optimizers, such as \textbf{bacterial foraging optimization}, referring to source [87].
+\end{enumerate}
+The discussion also suggests edge/distributed computation, pruning, and continuous learning as deployment possibilities. These are suggestions, not implemented results or demonstrated deployment benchmarks.
+
+\src{Sections V-E, VI-E, VII; source references [86], [87]}
+
+\clearpage
+\section{A speaking guide for the 14 slides}
+These short explanations are prompts for presenting, not additional paper claims. The PowerPoint also contains speaker notes.
+\begin{enumerate}
+\item \textbf{Title.} Introduce the paper, six authors, publication, team members, course, and institute. Say that the seminar studies automated design for IoT intrusion detection.
+\item \textbf{Agenda.} Explain the sequence: problem, gap, motivation, objectives, setup, datasets, results, discussion, and conclusion.
+\item \textbf{Background.} IoT security is difficult because devices can be exposed and resource-limited. IDSs identify abnormal behavior. CNN and RNN offer complementary learning capabilities.
+\item \textbf{Research gap.} A hybrid model has many design choices. Manual trial and error is demanding, while earlier automated work mainly focuses on single models.
+\item \textbf{Motivation.} The authors want a method that combines hybrid learning with an automatic search over model structures and training settings.
+\item \textbf{Objectives.} Explain the binary encoding, joint search, and four-dataset evaluation. In Fig. 6, a binary update changes an illustrative GRU component to LSTM.
+\item \textbf{Experimental setup.} Describe the hardware, software, preprocessing, candidate training, and validation fitness. State that split percentages are not supplied.
+\item \textbf{Dataset.} Give the four application contexts and Table II statistics. Explain that Gas Pipeline lists eight classes although its reported confusion matrix is binary.
+\item \textbf{Results.} Read the four metrics together. SWaT accuracy comes from Table IX. Do not imply that every number is reported in the abstract.
+\item \textbf{Discussion.} The method performs strongly, but there are precision/recall exceptions, difficult classes, and computational and deployment limitations.
+\item \textbf{Comparative results.} Compare the selected baseline \Fone-values and BGA alternative. Explain the trade-offs instead of claiming a win on every metric.
+\item \textbf{Conclusion and future work.} Repeat the demonstrated contribution, then distinguish the proposed lightweight, decision-fusion, and alternative-optimizer directions.
+\item \textbf{References.} Identify the main paper as the authoritative source. Explain that other entries are transcribed from its bibliography.
+\item \textbf{Thank you.} Invite questions. Use the factual answers on the next page when discussing details and limitations.
+\end{enumerate}
+
+\clearpage
+\section{Likely questions and simple answers}
+\begingroup\small
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\subsection*{What is new in this paper?}
+Its claimed contribution is the joint automated design of a CNN--RNN hybrid IDS using binary encoding and BPSO, including architecture and training hyper-parameters. It evaluates the procedure on four IoT datasets.
+
+\subsection*{Why combine CNN and RNN?}
+The authors use CNN feature extraction together with recurrent learning of sequence dependencies. The search can choose simple RNN, LSTM, GRU, and linear components instead of fixing one recurrent design for all cases.
+
+\subsection*{Does BPSO replace neural-network training?}
+No. BPSO selects model designs and settings. For each candidate, a training optimizer learns the model weights using cross-entropy loss. Validation \Fone\ judges the candidate design.
+
+\subsection*{Is BPSO selecting dataset features?}
+The binary encoding described for this method represents model hyper-parameters and architecture choices. The paper does not describe the proposed encoding as a binary feature-selection mask.
+
+\subsection*{Why use \Fone\ as fitness?}
+It combines precision and recall, and the authors describe it as useful under class imbalance. They report accuracy, precision, recall, and \Fone\ for evaluation.
+
+\subsection*{Is the whole process fully automatic?}
+The architecture and training settings are automatically searched within a chosen encoding and set of options. The authors still select search controls, including population size and generation limit, through trial and error.
+
+\subsection*{What is the data split?}
+The paper distinguishes training, validation, and test sets but does not supply their numerical split percentages. Do not state an assumed 80/20 or 70/15/15 split.
+
+\subsection*{Does the method outperform every baseline?}
+It has strong reported overall performance, but some baselines have higher precision or recall. Selected comparisons and exact exceptions are described in this guide and the slides.
+
+\subsection*{Is it ready for direct real-time deployment?}
+The paper discusses offline optimization and deployment challenges. It does not report a latency or energy benchmark. Direct online deployment through decision fusion is a stated future direction.
+
+\subsection*{What should I say about missing details?}
+Say ``the paper does not specify that detail.'' Distinguish a general explanation from an author claim. Keep all scores tied to their source tables.
+\endgroup
+
+\clearpage
+\section{References and source map}
+\textbf{Citation convention:} [1] below denotes the main paper. All other bracketed numbers retain the source paper's bibliography numbering. They are transcribed entries, not independently consulted sources. Only the DOI explicitly provided for the main paper is included here.
+
+\small
+\begin{description}[leftmargin=32pt,labelwidth=28pt,labelsep=4pt,style=multiline,itemsep=7pt]
+\item[{[1]}] K.-D. Lu, Y.-W. Yang, G.-Q. Zeng, C. Peng, G.-G. Geng, and J. Weng, ``BPSO-AHDL-IDS: Binary particle swarm optimization-based automated hybrid deep learning model for intrusion detection of Internet of Things,'' \textit{IEEE Trans. Autom. Sci. Eng.}, vol. 22, pp. 15859--15877, 2025, doi: 10.1109/TASE.2025.3572510.
+\item[{[13]}] N. Koroniotis, N. Moustafa, E. Sitnikova, and B. Turnbull, ``Towards the development of realistic botnet dataset in the Internet of Things for network forensic analytics: Bot-iot dataset,'' \textit{Future Gener. Comput. Syst.}, vol. 100, pp. 779--796, Nov. 2019.
+\item[{[32]}] M. T. Nguyen and K. Kim, ``Genetic convolutional neural network for intrusion detection systems,'' \textit{Future Gener. Comput. Syst.}, vol. 113, pp. 418--427, Dec. 2020.
+\item[{[38]}] M. Al-Hawawreh, N. Moustafa, S. Garg, and M. S. Hossain, ``Deep learning-enabled threat intelligence scheme in the Internet of Things networks,'' \textit{IEEE Trans. Netw. Sci. Eng.}, vol. 8, no. 4, pp. 2968--2981, Oct. 2021.
+\item[{[62]}] A. Alsaedi, N. Moustafa, Z. Tari, A. Mahmood, and A. Anwar, ``TON IoT telemetry dataset: A new generation dataset of IoT and IIoT for data-driven intrusion detection systems,'' \textit{IEEE Access}, vol. 8, pp. 165130--165150, 2020.
+\item[{[63]}] T. Morris and W. Gao, ``Industrial control system traffic data sets for intrusion detection research,'' in \textit{Proc. Int. Conf. Crit. Infrastruct. Protect.}, 2014, pp. 65--78.
+\item[{[64]}] A. P. Mathur and N. O. Tippenhauer, ``SWaT: A water treatment testbed for research and training on ICS security,'' in \textit{Proc. Int. Workshop Cyber--Phys. Syst. Smart Water Netw. (CySWater)}, 2016, pp. 31--36.
+\item[{[66]}] O. Alkadi, N. Moustafa, B. Turnbull, and K.-K. R. Choo, ``A deep blockchain framework-enabled collaborative intrusion detection for protecting IoT and cloud networks,'' \textit{IEEE Internet Things J.}, vol. 8, no. 12, pp. 9463--9472, Jun. 2020.
+\item[{[70]}] Y. Chen, X. Qin, J. Wang, C. Yu, and W. Gao, ``FedHealth: A federated transfer learning framework for wearable healthcare,'' \textit{IEEE Intell. Syst.}, vol. 35, no. 4, pp. 83--93, Jul./Aug. 2020.
+\item[{[74]}] T. Chen, P. Lin, and J. Ling, ``An intrusion detection method for industrial control system based on gate recurrent unit,'' \textit{J. Physics: Conf. Ser.}, vol. 1302, no. 2, Aug. 2019, Art. no. 022016.
+\item[{[79]}] W. Tong, B. Liu, Z. Li, J. Lin, and X. Jin, ``Intrusion detection method of industrial control network based on lightgbm,'' in \textit{Proc. Int. Conf. Commun., Inf. Syst. Comput. Eng. (CISCE)}, May 2021, pp. 631--635.
+\item[{[84]}] L. Gao, X. Deng, and W. Yang, ``Smart city infrastructure protection: Real-time threat detection employing online reservoir computing architecture,'' \textit{Neural Comput. Appl.}, vol. 34, no. 2, pp. 833--842, Jan. 2022.
+\end{description}
+\normalsize
+
+\clearpage
+\section*{References and source map (continued)}
+\small
+\begin{description}[leftmargin=32pt,labelwidth=28pt,labelsep=4pt,style=multiline,itemsep=7pt]
+\item[{[23]}] N. G. B. Amma and S. Selvakumar, ``Anomaly detection framework for Internet of Things traffic using vector convolutional deep learning approach in fog environment,'' \textit{Future Gener. Comput. Syst.}, vol. 113, pp. 255--265, Dec. 2020.
+\item[{[85]}] S. Sapkota, A. K. M. N. Mehdy, S. Reese, and H. Mehrpouyan, ``FALCON: Framework for anomaly detection in industrial control systems,'' \textit{Electronics}, vol. 9, no. 8, p. 1192, Jul. 2020.
+\item[{[86]}] Y. Xue, J. Pan, Y. Geng, Z. Yang, M. Liu, and R. Deng, ``Real-time intrusion detection based on decision fusion in industrial control systems,'' \textit{IEEE Trans. Ind. Cyber-Phys. Syst.}, vol. 2, pp. 143--153, 2024.
+\item[{[87]}] J. Ramos, N. Nedjah, L. de Macedo Mourelle, and B. B. Gupta, ``Visual data mining for crowd anomaly detection using artificial bacteria colony,'' \textit{Multimedia Tools Appl.}, vol. 77, no. 14, pp. 17755--17777, Jul. 2018.
+\end{description}
+\normalsize
+
+\subsection*{Where to verify each important claim}
+\begin{center}\small
+\begin{tabular}{p{0.49\linewidth}p{0.43\linewidth}}
+\hline\textbf{Content}&\textbf{Location in the paper}\\\hline
+Background, motivation, contributions&Section I\\
+Research gap and related approaches&Section II\\
+CNN and recurrent-network preliminaries&Section III; Figs. 1--2\\
+Joint optimization problem and objective&Section IV; Eq. (13); Fig. 3\\
+Encoding and search procedure&Section V; Figs. 4--6; Algorithms 1--4\\
+Hardware and software&Opening paragraph of Section VI\\
+Metric definitions&Section VI-A; Eqs. (22)--(25)\\
+Dataset statistics and descriptions&Table II; Section VI-B\\
+Normalization&Section VI-B; Eqs. (26)--(27)\\
+Search parameters and epoch budgets&Table III; Section VI-D\\
+Evolutionary trajectories&Section VI-C; Figs. 7--10\\
+Bot-IoT scores and statistical tests&Tables IV--V\\
+ToN-IoT, Gas Pipeline, SWaT scores&Tables VI--VIII\\
+BGA comparison and SWaT accuracy&Table IX\\
+Limitations and deployment discussion&Sections V-E and VI-E\\
+Conclusion and explicit future directions&Section VII\\\hline
+\end{tabular}\end{center}
+
+\textbf{Using the deliverables:} The PowerPoint contains exactly 14 slides, editable text and tables, source footers, slide numbers, and speaker notes. The slide PDF is a matching handout. This explanation PDF is compiled from the supplied LaTeX source; keep the \texttt{assets} folder beside the source when rebuilding it.
+\end{document}

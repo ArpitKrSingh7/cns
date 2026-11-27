@@ -1,0 +1,54 @@
+=== E1: Security headers (curl -I localhost:3000) ===
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Accept-Ranges: bytes
+Cache-Control: public, max-age=0
+Last-Modified: Fri, 16 Oct 2026 16:01:11 GMT
+ETag: W/"2700-1a145722867"
+Content-Type: text/html; charset=UTF-8
+Content-Length: 9984
+Vary: Accept-Encoding
+Date: Fri, 16 Oct 2026 16:18:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+=== E2: CORS wildcard on API ===
+Access-Control-Allow-Origin: *
+
+=== E3: HTTP methods (OPTIONS) ===
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
+Vary: Access-Control-Request-Headers
+Content-Length: 0
+Date: Fri, 16 Oct 2026 16:18:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+=== E4: verbose error page ===
+Invalid email or password.
+=== E5: exposed endpoints status ===
+/metrics -> 200
+/encryptionkeys -> 200
+/ftp/ -> 200
+/api-docs/ -> 200
+/security.txt -> 200
+/rest/captcha -> 200
+
+=== E6: /encryptionkeys directory listing ===
+"viewport"
+"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+"Helvetica Neue"
+"Lucida Grande"
+"Arial"
+"Helvetica Neue"
+"load"
+"DOMContentLoaded"
+"on"
+"directory"

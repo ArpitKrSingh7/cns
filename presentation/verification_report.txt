@@ -1,0 +1,135 @@
+PASS: PPTX archive integrity
+PASS: All OOXML parts are well formed
+PASS: Relationship target exists: ppt/slideMasters/slideMaster1.xml
+PASS: Relationship target exists: ppt/presentation.xml
+PASS: Relationship target exists: docProps/core.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide4.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide11.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/theme/theme1.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide1.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide14.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide10.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide3.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide6.xml
+PASS: Relationship target exists: ppt/media/paper_fig06_before.png
+PASS: Relationship target exists: ppt/media/paper_fig06_after.png
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide5.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide14.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide10.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide8.xml
+PASS: Relationship target exists: ppt/theme/theme1.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide5.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide13.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide2.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide9.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide7.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide12.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide9.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide3.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide2.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide7.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide8.xml
+PASS: Relationship target exists: ppt/slides/slide1.xml
+PASS: Relationship target exists: ppt/slides/slide2.xml
+PASS: Relationship target exists: ppt/slides/slide3.xml
+PASS: Relationship target exists: ppt/slides/slide4.xml
+PASS: Relationship target exists: ppt/slides/slide5.xml
+PASS: Relationship target exists: ppt/slides/slide6.xml
+PASS: Relationship target exists: ppt/slides/slide7.xml
+PASS: Relationship target exists: ppt/slides/slide8.xml
+PASS: Relationship target exists: ppt/slides/slide9.xml
+PASS: Relationship target exists: ppt/slides/slide10.xml
+PASS: Relationship target exists: ppt/slides/slide11.xml
+PASS: Relationship target exists: ppt/slides/slide12.xml
+PASS: Relationship target exists: ppt/slides/slide13.xml
+PASS: Relationship target exists: ppt/slides/slide14.xml
+PASS: Relationship target exists: ppt/slideMasters/slideMaster1.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide13.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide6.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide1.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide11.xml
+PASS: Relationship target exists: ppt/slideLayouts/slideLayout1.xml
+PASS: Relationship target exists: ppt/notesSlides/notesSlide12.xml
+PASS: Relationship target exists: ppt/notesMasters/notesMaster1.xml
+PASS: Relationship target exists: ppt/slides/slide4.xml
+PASS: Exactly 14 slides
+PASS: Exact 16:9 slide dimensions
+PASS: Slide 1 has editable text shapes
+PASS: Slide 1 has speaker notes
+PASS: Slide 2 has editable text shapes
+PASS: Slide 2 has speaker notes
+PASS: Slide 3 has editable text shapes
+PASS: Slide 3 has speaker notes
+PASS: Slide 4 has editable text shapes
+PASS: Slide 4 has speaker notes
+PASS: Slide 5 has editable text shapes
+PASS: Slide 5 has speaker notes
+PASS: Slide 6 has editable text shapes
+PASS: Slide 6 has speaker notes
+PASS: Slide 7 has editable text shapes
+PASS: Slide 7 has speaker notes
+PASS: Slide 8 has editable text shapes
+PASS: Slide 8 has speaker notes
+PASS: Slide 8 contains one native editable table
+PASS: Slide 9 has editable text shapes
+PASS: Slide 9 has speaker notes
+PASS: Slide 9 contains one native editable table
+PASS: Slide 10 has editable text shapes
+PASS: Slide 10 has speaker notes
+PASS: Slide 11 has editable text shapes
+PASS: Slide 11 has speaker notes
+PASS: Slide 11 contains one native editable table
+PASS: Slide 12 has editable text shapes
+PASS: Slide 12 has speaker notes
+PASS: Slide 13 has editable text shapes
+PASS: Slide 13 has speaker notes
+PASS: Slide 14 has editable text shapes
+PASS: Slide 14 has speaker notes
+PASS: Dataset values match transcription visually checked against Table II
+PASS: Reported scores match transcription visually checked against Tables IV and VI–IX
+PASS: Comparisons match transcription visually checked against Tables IV and VI–IX
+PASS: Three native editable tables
+PASS: Required ending slides exist
+PASS: CNS10_BPSO_AHDL_IDS_Slides.pdf: 14 pages
+PASS: CNS10_BPSO_AHDL_IDS_Explanation.pdf: 18 pages
+PASS: Guide includes verified score 0.9832
+PASS: Guide includes verified score 0.9959
+PASS: Guide includes verified score 0.9897
+PASS: Guide includes verified score 0.9992
+PASS: Guide includes verified score 0.9712
+PASS: Guide includes verified score 0.9804
+PASS: Guide includes verified score 0.9744
+PASS: Guide includes verified score 0.9965
+PASS: No blank or orphan-only guide pages
+PASS: LaTeX compiled without overflow, missing characters, or unresolved references
+PASS: Shared slide-layout bounds and text-fit checks pass
+
+Source verification: numerical transcriptions were visually checked against the attached original PDF tables. The slide handout is generated from the same layout data; it is not an Office-app rendering. PowerPoint package structure and editability were checked at OOXML level. The guide was compiled from LaTeX with Tectonic and visually reviewed.

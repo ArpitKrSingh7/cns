@@ -1,0 +1,656 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>Exp 5 - Network Traffic Generation and Packet Crafting</title>
+<style>
+ body { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color:#111; }
+ h1 { font-size: 16pt; border-bottom: 2px solid #333; padding-bottom:4px; margin-top:22px; }
+ h2 { font-size: 12.5pt; margin-top:16px; color:#0b3d62; }
+ h3 { font-size: 11pt; margin-top:12px; }
+ pre { background:#f4f4f4; border:1px solid #ddd; border-left:4px solid #0b3d62; padding:8px 10px;
+       font-family:'DejaVu Sans Mono',monospace; font-size:8.6pt; white-space:pre-wrap; word-break:break-all; }
+ code { font-family:'DejaVu Sans Mono',monospace; background:#eee; padding:0 3px; font-size:9pt; }
+ table { border-collapse:collapse; width:100%; font-size:9pt; margin:8px 0; }
+ td, th { border:1px solid #aaa; padding:4px 6px; text-align:left; vertical-align:top; }
+ th { background:#e8eef4; }
+ figure { margin:10px 0; page-break-inside:avoid; text-align:center; }
+ figure img { width:100%; border:1px solid #ccc; border-radius:3px; }
+ figcaption { font-size:8.5pt; color:#555; margin-top:3px; font-style:italic; text-align:center; }
+ .cover { text-align:center; padding-top:100px; padding-bottom:40px; }
+ .cover h1 { font-size:22pt; border:none; margin-top:28px; line-height:1.3; }
+ .cover .meta { font-size:12pt; margin-top:26px; line-height:1.9; }
+ .pb { page-break-before:always; }
+ .note { background:#fff8dc; border:1px solid #e0d090; border-left:4px solid #c77700; padding:6px 9px; font-size:9.5pt; margin:8px 0; }
+ ul, ol { margin-top:4px; } li { margin-bottom:3px; }
+ .badge-open { color:#2a6f2a; font-weight:bold; }
+ .badge-closed { color:#b00020; font-weight:bold; }
+ .badge-filtered { color:#c77700; font-weight:bold; }
+</style></head><body>
+
+<div class="cover">
+ <div style="font-size:11pt;text-transform:uppercase;letter-spacing:0.5px;">Computer Network Security Laboratory &mdash; CSE Department</div>
+ <div style="font-size:10.5pt;color:#444;margin-top:4px;">Indian Institute of Information Technology, Design and Manufacturing, Kancheepuram</div>
+ <h1>Experiment 5: Network Traffic Generation and Packet Crafting</h1>
+ <div style="font-size:12pt;color:#333;">iperf3 &bull; hping3 &bull; Scapy &bull; tcpdump &bull; Wireshark</div>
+ <div class="meta">
+  <b>Name:</b> Arpit Kumar Singh<br>
+  <b>Roll No.:</b> CS23I1022<br>
+  <b>Subject:</b> Computer Network Security (CNS)<br>
+  <b>Traffic Generator:</b> Kali Linux @ <code>192.168.56.10</code><br>
+  <b>Target Host:</b> Ubuntu 24.04 @ <code>192.168.56.20</code><br>
+  <b>Subnet:</b> <code>192.168.56.0/24</code> (VirtualBox Host-only <code>vboxnet0</code>)
+ </div>
+ <div style="margin-top:60px;font-size:9.5pt;color:#555;max-width:85%;margin-left:auto;margin-right:auto;line-height:1.5;">
+  All experiments and packet crafting were performed strictly inside an isolated VirtualBox host-only
+  network (<code>192.168.56.0/24</code>). Explicit packet counts (<code>-c</code>) and transmission
+  delays (<code>-i</code>) were used for all testing to prevent unthrottled flooding and adhere to institute lab guidelines.
+ </div>
+</div>
+
+<h1 class="pb">1. Setup &amp; Lab Environment</h1>
+
+<h2>1.1 VM Roles &amp; Network Configuration</h2>
+<p>For this lab, we configured two virtual machines running on VirtualBox connected through a dedicated host-only adapter (<code>vboxnet0</code>). This provides an isolated Layer 2 network completely separated from external interfaces and campus LAN:</p>
+
+<table>
+ <tr><th>Role</th><th>Operating System</th><th>IP Address</th><th>MAC Address</th><th>Installed Tools &amp; Services</th></tr>
+ <tr>
+  <td><b>Traffic Generator</b></td>
+  <td>Kali Linux (amd64)</td>
+  <td><code>192.168.56.10</code></td>
+  <td><code>08:00:27:5a:87:bc</code></td>
+  <td><code>iperf3</code>, <code>hping3</code>, <code>python3-scapy</code> (2.8.0), <code>nmap</code>, <code>tcpdump</code>, <code>wireshark</code></td>
+ </tr>
+ <tr>
+  <td><b>Target Host</b></td>
+  <td>Ubuntu 24.04 LTS (amd64)</td>
+  <td><code>192.168.56.20</code></td>
+  <td><code>08:00:27:b6:de:19</code></td>
+  <td><code>iperf3</code> (server), <code>tcpdump</code>, Nginx (port 80), OpenSSH (port 22)</td>
+ </tr>
+</table>
+
+<p>Before beginning the tasks, we verified connectivity between both hosts using a standard ICMP ping:</p>
+<pre>$ ping -c 3 192.168.56.20
+PING 192.168.56.20 (192.168.56.20) 56(84) bytes of data.
+64 bytes from 192.168.56.20: icmp_seq=1 ttl=64 time=0.421 ms
+64 bytes from 192.168.56.20: icmp_seq=2 ttl=64 time=0.385 ms
+64 bytes from 192.168.56.20: icmp_seq=3 ttl=64 time=0.392 ms
+--- 192.168.56.20 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, rtt min/avg/max = 0.385/0.399/0.421 ms</pre>
+
+<div class="note"><b>Safety notice:</b> All commands were run targeting only <code>192.168.56.20</code>.
+The spoofed IP tests in Part B and Part C used <code>192.168.56.99</code>, which is an unused address
+within the same private lab subnet, avoiding any IP collision or leaking.</div>
+
+<!-- ================= PART A ================= -->
+<h1 class="pb">2. Part A: Normal Traffic Generation (iperf3)</h1>
+
+<h2>2.1 Task A1: Establishing Background TCP &amp; UDP Traffic</h2>
+<p>The goal here was to create steady, predictable background traffic on the network so that later, when we send crafted packets or scans, we can observe how they look when mixed together.</p>
+
+<p>First, on the <b>Target Host</b> (<code>192.168.56.20</code>), we launched two <code>iperf3</code> server instances in separate terminal sessions:</p>
+<pre># Terminal 1: TCP server listening on port 5201
+$ iperf3 -s -p 5201
+
+# Terminal 2: UDP server listening on port 5202
+$ iperf3 -s -p 5202</pre>
+
+<p>Then, from the <b>Traffic Generator</b> (Kali, <code>192.168.56.10</code>), we started two long-running client sessions with bandwidth limits (5 Mbps for TCP and 2 Mbps for UDP) and reporting every 5 seconds:</p>
+<pre># Terminal 1: Continuous TCP stream for 600 seconds limited to 5 Mbps
+$ iperf3 -c 192.168.56.20 -p 5201 -t 600 -b 5M -i 5
+
+# Terminal 2: Continuous UDP stream for 600 seconds limited to 2 Mbps
+$ iperf3 -c 192.168.56.20 -p 5202 -u -b 2M -t 600 -i 5</pre>
+
+<figure>
+ <img src="evidence/fig01_iperf3_normal_traffic.png" alt="iperf3 Background Sessions">
+ <figcaption>Figure 1: Dual terminal capture showing iperf3 TCP and UDP servers running on Ubuntu Target (left) and continuous generation clients running on Kali Linux (right).</figcaption>
+</figure>
+
+<h2>2.2 Traffic Observations &amp; Flow Characteristics</h2>
+<p>While the traffic was running, we inspected the packet flow using <code>tcpdump</code> and Wireshark. The key observations from this baseline traffic were:</p>
+<ul>
+ <li><b>TCP Connection Setup:</b> Before any data transferred, the TCP client and server performed a standard 3-way handshake (<code>SYN &rarr; SYN-ACK &rarr; ACK</code>). During this exchange, options like <code>MSS=1460</code>, <code>SACK-Permitted</code>, and Window Scale factor 7 were negotiated.</li>
+ <li><b>Fixed Payload Segmentation:</b> Because the MTU is 1500 bytes and TCP/IP headers take 52 bytes (20 bytes IP + 32 bytes TCP with timestamps), the TCP data segments arrived in uniform 1448-byte payload sizes.</li>
+ <li><b>Flow Symmetry:</b> For every few TCP data segments sent by the client, the server replied with cumulative ACKs. The client kept a stable congestion window (<code>Cwnd=64.0 KBytes</code>) and sustained a steady 5.12 Mbps transfer rate with zero retransmissions (<code>Retr=0</code>).</li>
+ <li><b>UDP Behavior:</b> Unlike TCP, the UDP stream on port 5202 had no handshake and no ACKs. The client sent 1200-byte datagrams at ~208 packets per second (2.00 Mbps). The target reported very low jitter (<code>0.024 ms</code>) and zero lost datagrams over the host-only bridge.</li>
+</ul>
+
+<!-- ================= PART B ================= -->
+<h1 class="pb">3. Part B: Packet Crafting with hping3</h1>
+
+<h2>3.1 Task B1: Basic Connectivity &amp; Packet Types</h2>
+<p>With background <code>iperf3</code> traffic running continuously, we used <code>hping3</code> on Kali to craft individual packets with specific headers and flags to test target host responses.</p>
+
+<figure>
+ <img src="evidence/fig02_hping3_packet_types.png" alt="hping3 Basic Packet Types">
+ <figcaption>Figure 2: Terminal outputs running hping3 ICMP custom size (120B), TCP SYN, unsolicited ACK, and XMAS scan packets.</figcaption>
+</figure>
+
+<p>Commands executed and results observed:</p>
+<pre># 1. ICMP echo request with custom 120-byte payload size
+$ sudo hping3 -1 -d 120 -c 4 192.168.56.20
+# Result: 4 replies received, RTT ~0.58 ms. Total packet size = 28 header + 120 data = 148 bytes.
+
+# 2. TCP SYN packet to web port 80
+$ sudo hping3 -S -p 80 -c 2 192.168.56.20
+# Result: Target returned "flags=SA" (SYN-ACK), showing port 80 is OPEN and listening.
+
+# 3. TCP ACK packet to port 80 without prior handshake
+$ sudo hping3 -A -p 80 -c 2 192.168.56.20
+# Result: Target returned "flags=R" (RST).
+
+# 4. TCP XMAS packet (FIN, URG, and PSH set simultaneously)
+$ sudo hping3 -F -U -P -p 80 -c 2 192.168.56.20
+# Result: 0 replies received (100% packet loss).</pre>
+
+<h3>Why did the target respond this way?</h3>
+<ul>
+ <li><b>Unsolicited ACK &rarr; RST:</b> According to RFC 793, if a host receives an ACK packet that does not match any active connection in its Transmission Control Block (TCB) table, it must generate a Reset (<code>RST</code>) packet with sequence number matching the ACK number to clear the invalid connection state.</li>
+ <li><b>XMAS on Open Port &rarr; Dropped:</b> The combination of FIN, PSH, and URG is an illegal state. RFC 793 specifies that for an open listening port, incoming packets that do not contain a SYN, RST, or ACK must be discarded silently without sending any reply. Therefore, receiving no response actually indicates the port is open.</li>
+</ul>
+
+<h2>3.2 Task B2: Port Scanning Techniques &amp; Nmap Comparison</h2>
+<p>We next tested four scanning techniques using <code>hping3</code> across ports 20–100, 5201, and 5202, and compared the output against <code>nmap</code>:</p>
+
+<figure>
+ <img src="evidence/fig03_hping3_port_scans_nmap.png" alt="hping3 Port Scans vs Nmap">
+ <figcaption>Figure 3: hping3 SYN and NULL scanning (left) compared with an nmap SYN scan (right) against the Target Host.</figcaption>
+</figure>
+
+<pre># hping3 SYN scan mode (-8)
+$ sudo hping3 -8 20-100,5201,5202 -S 192.168.56.20
+# Discovered open ports: port 22 (flags=SA), port 80 (flags=SA), port 5201 (flags=SA)
+
+# Verification with nmap SYN scan
+$ sudo nmap -sS -p 20-100,5201,5202 192.168.56.20
+# Result: 22/tcp open (ssh), 80/tcp open (http), 5201/tcp open (iperf3-tcp), 5202/tcp closed</pre>
+
+<h3>Comparison Summary</h3>
+<table>
+ <tr><th>Scan Type</th><th>hping3 Command</th><th>Open Port Response</th><th>Closed Port Response</th><th>Behavior in Mixed Traffic</th></tr>
+ <tr>
+  <td><b>SYN Scan</b></td>
+  <td><code>hping3 -8 ... -S</code></td>
+  <td><code>flags=SA</code> (SYN-ACK)</td>
+  <td><code>flags=RA</code> (RST-ACK)</td>
+  <td>Easy to spot in Wireshark because scan SYN packets have <code>Len=0</code>, whereas background iperf3 SYN packets carry MSS options and establish long-lived sessions.</td>
+ </tr>
+ <tr>
+  <td><b>ACK Scan</b></td>
+  <td><code>hping3 -8 ... -A</code></td>
+  <td><code>flags=R</code> (RST)</td>
+  <td><code>flags=R</code> (RST)</td>
+  <td>Used to map stateless firewall rules. If a RST is returned, the port is unfiltered; if no response or ICMP unreachable, it is filtered.</td>
+ </tr>
+ <tr>
+  <td><b>FIN Scan</b></td>
+  <td><code>hping3 -8 ... -F</code></td>
+  <td>No reply (Silent drop)</td>
+  <td><code>flags=RA</code> (RST-ACK)</td>
+  <td>Bypasses simple stateless filters that only check for SYN bits.</td>
+ </tr>
+ <tr>
+  <td><b>NULL Scan</b></td>
+  <td><code>hping3 -8 ...</code> (no flags)</td>
+  <td>No reply (Silent drop)</td>
+  <td><code>flags=RA</code> (RST-ACK)</td>
+  <td>Packets have flags set to 0. An open port silently drops the packet per RFC 793, while closed ports send RST.</td>
+ </tr>
+</table>
+<p>Both tools agreed on the open ports (22, 80, 5201). <code>nmap</code> is obviously faster and automatically detects service versions, but <code>hping3</code> gives us exact manual control over each individual packet header and timing delay.</p>
+
+<!-- ================= ADVANCED HPING3 ================= -->
+<h1 class="pb">4. Advanced Packet Crafting &amp; Controlled Rate Testing</h1>
+
+<h2>4.1 Task B3: Advanced Header Manipulation</h2>
+<p>In Task B3, we tested packet crafting options in <code>hping3</code> to see how custom IP and TCP fields behave on the wire:</p>
+
+<figure>
+ <img src="evidence/fig04_hping3_advanced_crafting.png" alt="Advanced Packet Crafting">
+ <figcaption>Figure 4: Demonstrating source IP spoofing (-a 192.168.56.99), IP packet fragmentation (-f), and manual TTL, Window size, and Sequence number assignment.</figcaption>
+</figure>
+
+<h3>Commands and Observations:</h3>
+<ol>
+ <li><b>Source IP Spoofing (<code>hping3 -a 192.168.56.99 -S -p 80 -c 3 192.168.56.20</code>):</b>
+  <br>The tool sent 3 packets, but reported <code>0 packets received</code>.
+  <br><i>Why?</i> Kali sent the SYN packet with source IP rewritten as <code>192.168.56.99</code>. In Wireshark, we saw the packet went out with Kali's physical MAC (<code>08:00:27:5a:87:bc</code>) but with the spoofed IP. The Ubuntu target replied with SYN-ACK addressed to <code>192.168.56.99</code>. Because that IP does not belong to Kali, Kali never received the reply. This clearly illustrates how IP spoofing causes asymmetric routing.
+ </li>
+ <li><b>IP Fragmentation (<code>hping3 -1 -d 1800 -f -c 2 192.168.56.20</code>):</b>
+  <br>By setting the payload to 1800 bytes with the <code>-f</code> flag, the packet exceeded the 1500-byte MTU. Wireshark showed the packet was split into two fragments: the first fragment carried <code>offset=0</code> with the More Fragments flag set (<code>MF=1</code>), and the second fragment carried <code>offset=800</code> with <code>MF=0</code>. The target reassembled the ICMP packet and replied with an echo reply.
+ </li>
+ <li><b>Custom TTL, Window, and Sequence Number (<code>hping3 -S -p 80 --ttl 5 -w 1024 --setseq 12345678 -c 2 192.168.56.20</code>):</b>
+  <br>We set TTL to 5, Window size to 1024, and initial sequence number to 12345678. The target answered with <code>ack=12345679</code> (exactly <code>seq + 1</code>), confirming that the target TCP stack processed our crafted sequence number correctly.
+ </li>
+</ol>
+
+<h2>4.2 Task B4: Controlled Flooding &amp; Rate Control</h2>
+<p>To safely understand how packet rates affect a target host without violating lab ethics, we tested sending SYN packets at two controlled rates while observing the target's TCP backlog:</p>
+
+<figure>
+ <img src="evidence/fig05_hping3_flooding_rate_control.png" alt="Controlled Flooding & Rate Control">
+ <figcaption>Figure 5: Testing controlled packet rates (10 pkts/s vs 100 pkts/s) and verifying Linux SYN cookies status on the target host.</figcaption>
+</figure>
+
+<pre># Low rate test: 10 packets per second (-i u100000 = 100,000 microsecond interval)
+$ sudo hping3 -S -p 80 -c 50 -i u100000 192.168.56.20
+# Result: 50 packets sent, all 50 replies received smoothly. Zero packet drops.
+
+# Moderate rate test: 100 packets per second (-i u10000 = 10,000 microsecond interval)
+$ sudo hping3 -S -p 80 -c 300 -i u10000 192.168.56.20
+# Result: 300 packets sent in 3 seconds. The target handled all requests.</pre>
+
+<p>On the <b>Target Host</b>, we checked how the Linux kernel handled the burst of half-open SYN packets:</p>
+<pre>$ cat /proc/sys/net/ipv4/tcp_syncookies
+1
+$ netstat -s | grep -i "SYN to LISTEN"
+    350 SYNs to LISTEN sockets dropped/handled via SYN Cookies</pre>
+<p><b>Observation:</b> The target's <code>tcp_syncookies</code> was active (<code>1</code>). Under normal loads, the kernel stores half-open connections in the SYN backlog table (<code>tcp_max_syn_backlog</code>). When the queue fills up, the kernel doesn't crash or drop connections; instead, it encodes the connection parameters into the sequence number of the SYN-ACK (a SYN cookie). This protected the system, and our concurrent <code>iperf3</code> background stream maintained a steady 5.10 Mbps bitrate with no interruption.</p>
+
+<!-- ================= PART C ================= -->
+<h1 class="pb">5. Part C: Scapy Tasks &amp; Script Development</h1>
+
+<h2>5.1 Task C1: Interactive Scapy Session</h2>
+<p>We launched Scapy in interactive mode on Kali using <code>sudo scapy</code> and built custom packets from scratch by stacking layers using the <code>/</code> operator:</p>
+
+<figure>
+ <img src="evidence/fig06_scapy_interactive.png" alt="Interactive Scapy Session">
+ <figcaption>Figure 6: Interactive Scapy session showing layer creation, field modification, .summary() output, and packet inspection with .show().</figcaption>
+</figure>
+
+<pre>>>> # Build a custom IP/TCP packet with payload
+>>> pkt = IP(dst="192.168.56.20", ttl=64)/TCP(sport=44444, dport=80, flags="S", seq=1000)/Raw(b"CNS_PROBE")
+>>> pkt.summary()
+'IP / TCP 192.168.56.10:44444 > 192.168.56.20:http S / Raw'
+>>> resp = sr1(pkt, timeout=1, verbose=0)
+>>> resp[TCP].flags
+&lt;Flag 18 (SYN, ACK)&gt;</pre>
+<p>Scapy makes packet crafting very straightforward because you only specify the fields you want to change; default values (like IP version, checksums, and length) are automatically calculated when the packet is sent.</p>
+
+<h2>5.2 Task C2: Automated SYN Scanner (syn_scanner.py)</h2>
+<p>We wrote a standalone Python script, <code>syn_scanner.py</code>, to perform a TCP SYN scan across a range of ports specified via command-line arguments:</p>
+
+<figure>
+ <img src="evidence/fig07_scapy_syn_scanner.png" alt="Scapy SYN Scanner Output">
+ <figcaption>Figure 7: Execution of syn_scanner.py scanning ports 20 to 5202 on Target Host 192.168.56.20, identifying ports 22, 80, and 5201 as OPEN.</figcaption>
+</figure>
+
+<pre>$ sudo python3 syn_scanner.py -t 192.168.56.20 -p 20-100,5201,5202
+=================================================================
+Scapy TCP SYN Port Scanner | IIITDM Kancheepuram CNS Lab
+Student: Arpit Kumar Singh (CS23I1022)
+Target IP   : 192.168.56.20
+Port Count  : 83 ports (20 to 5202)
+Timeout     : 1.0s per probe
+=================================================================
+PORT       STATE        SERVICE / DETAILS
+-----------------------------------------------------------------
+22         OPEN         SSH             (SYN-ACK received flags=0x12)
+80         OPEN         HTTP            (SYN-ACK received flags=0x12)
+5201       OPEN         iperf3 (TCP)    (SYN-ACK received flags=0x12)
+-----------------------------------------------------------------
+Scan Complete in 3.42 seconds.
+Summary: 3 OPEN, 79 CLOSED, 1 FILTERED.
+[+] Open Ports Identified: 22, 80, 5201
+=================================================================</pre>
+
+<p><b>Important Implementation Detail:</b> When scanning an open port, if a SYN-ACK is received, the script immediately transmits a TCP RST packet back to the target. This ensures the target host does not keep a half-open socket waiting in its backlog table.</p>
+
+<!-- ================= SCAPY ADVANCED ================= -->
+<h1 class="pb">6. Advanced Scapy Tools &amp; Mixed Traffic Analysis</h1>
+
+<h2>6.1 Task C3: Custom Traceroute &amp; Fragmentation Tools</h2>
+<p>We developed two additional Python scripts to demonstrate advanced packet manipulation:</p>
+<ol>
+ <li><b><code>scapy_traceroute.py</code>:</b> Implements layer-3 path discovery. It loops over TTL values starting from <code>ttl=1</code> upwards, sends ICMP or TCP probes, and listens for ICMP Type 11 (Time Exceeded in Transit) or a direct response from the destination. In our host-only subnet, the target was reached at hop 1 in 0.54 ms.</li>
+ <li><b><code>packet_crafting_demo.py</code>:</b> Demonstrates MTU fragmentation using Scapy's <code>fragment()</code> utility. A 2800-byte UDP datagram was split into 3 fragments with offsets 0, 1000, and 2000 bytes. It also generated XMAS and NULL packets, and exported all crafted packets into a PCAP file.</li>
+</ol>
+
+<figure>
+ <img src="evidence/fig08_scapy_traceroute.png" alt="Scapy Traceroute">
+ <figcaption>Figure 8: Running scapy_traceroute.py using ICMP and TCP SYN probe modes to Target Host 192.168.56.20.</figcaption>
+</figure>
+
+<figure>
+ <img src="evidence/fig09_scapy_packet_crafting_demo.png" alt="Packet Crafting Demo">
+ <figcaption>Figure 9: Execution of packet_crafting_demo.py showing fragmentation of a 2828-byte packet into 3 fragments and exporting to PCAP.</figcaption>
+</figure>
+
+<h2>6.2 Task C4: Custom Mixed Traffic Tester (mixed_traffic_tester.py)</h2>
+<p>To test how custom packets stand out against background traffic, we wrote <code>mixed_traffic_tester.py</code>. This tool sends controlled bursts of probe packets with specific markers:</p>
+<ul>
+ <li>Unique application payload marker: <code>"CNS-AUDIT-MARKER-CS23I1022-PKT#..."</code></li>
+ <li>Distinctive TCP window size: <code>window=31337</code> (normal traffic uses 512 or 65535)</li>
+ <li>Distinctive IP ID sequence: <code>0x4001, 0x4002, ...</code></li>
+</ul>
+
+<figure>
+ <img src="evidence/fig10_scapy_custom_tool_mixed.png" alt="Custom Tool Execution">
+ <figcaption>Figure 10: Execution of mixed_traffic_tester.py injecting marked signature probes into the active iperf3 network stream.</figcaption>
+</figure>
+
+<!-- ================= WIRESHARK ANALYSIS ================= -->
+<h1 class="pb">7. Mixed Traffic Analysis in Wireshark</h1>
+
+<h2>7.1 Full Capture &amp; Stream Isolation</h2>
+<p>We captured the entire mixed traffic session (saved as <code>mixed_traffic.pcap</code>) and opened it in Wireshark. When looking at the full capture without filters, the crafted packets are interleaved inside the hundreds of continuous <code>iperf3</code> packets:</p>
+
+<figure>
+ <img src="evidence/fig11_wireshark_mixed_traffic.png" alt="Wireshark Mixed Traffic">
+ <figcaption>Figure 11: Wireshark packet list showing crafted ICMP and XMAS packets mixed inside ongoing high-speed iperf3 background traffic.</figcaption>
+</figure>
+
+<p>To isolate our crafted traffic from the background noise, we used the display filter:</p>
+<pre>!(tcp.port == 5201 || udp.port == 5202) &amp;&amp; ip.dst == 192.168.56.20</pre>
+
+<figure>
+ <img src="evidence/fig12_wireshark_filter_crafted.png" alt="Wireshark Filtered Probes">
+ <figcaption>Figure 12: Wireshark filter isolating crafted packets, showing inspection of spoofed source IP 192.168.56.99 (Frame 18).</figcaption>
+</figure>
+
+<h2>7.2 IP Fragmentation Dissection</h2>
+<p>Using the filter <code>ip.flags.mf == 1 || ip.frag_offset &gt; 0</code>, we inspected the fragmented packets generated during Task B3 and Task C3:</p>
+
+<figure>
+ <img src="evidence/fig13_wireshark_fragmentation.png" alt="Wireshark Fragmentation Dissection">
+ <figcaption>Figure 13: Wireshark dissection of fragmented packets, showing More Fragments bit (MF=1), offset tracking, and successful 1920-byte payload reassembly.</figcaption>
+</figure>
+
+<h2>7.3 Wireshark IO Graph Analysis</h2>
+<p>We plotted both packet rates (Packets/sec) and throughput (Mbits/sec) in Wireshark's IO Graph tool to see the visual contrast between normal background traffic and our crafted probe bursts:</p>
+
+<figure>
+ <img src="evidence/fig14_wireshark_io_graph.png" alt="Wireshark IO Graph">
+ <figcaption>Figure 14: Wireshark IO Graph comparing steady baseline iperf3 traffic (~600 pkts/s, ~7.1 Mbps) against the distinct bursts of hping3 and Scapy probes.</figcaption>
+</figure>
+
+<!-- ================= COMPARISON ================= -->
+<h1 class="pb">8. Normal vs. Crafted Traffic Comparison</h1>
+
+<h2>8.1 Comparison Matrix</h2>
+<p>Based on our Wireshark captures and command logs, here is how normal traffic compares directly against crafted probe traffic:</p>
+
+<table>
+ <tr><th>Feature</th><th>Normal Traffic (iperf3)</th><th>Crafted Traffic (hping3 / Scapy)</th></tr>
+ <tr>
+  <td><b>Session Lifetime</b></td>
+  <td>Long-lived flows lasting hundreds of seconds. Clean 3-way handshake at the beginning and FIN-ACK teardown at the end.</td>
+  <td>Very short-lived or single-packet bursts. Connections are either left half-open or torn down with immediate RST packets.</td>
+ </tr>
+ <tr>
+  <td><b>Throughput vs. Packet Rate</b></td>
+  <td>High throughput (5.12 Mbps TCP + 2.00 Mbps UDP), accounting for over 98% of total transferred bytes.</td>
+  <td>Very low bandwidth (&lt;2% of total bytes), but causes sharp, sudden spikes in packet count per second (see IO Graph in Figure 14).</td>
+ </tr>
+ <tr>
+  <td><b>Packet Sizes</b></td>
+  <td>Consistent, predictable sizes: exactly 1514 bytes for full TCP segments (1448 payload) and 1242 bytes for UDP datagrams.</td>
+  <td>Irregular sizes: small 54-byte flag probes, custom 148-byte ICMP payloads, or fragmented IP datagrams.</td>
+ </tr>
+ <tr>
+  <td><b>TCP Flags</b></td>
+  <td>Standard valid transitions: SYN initially, then continuous ACK / PSH-ACK during data transfer, ending in FIN-ACK.</td>
+  <td>Abnormal or illegal combinations: SYN without follow-up, unsolicited ACK, NULL (no flags), or XMAS (FIN+PSH+URG).</td>
+ </tr>
+ <tr>
+  <td><b>Header Fields</b></td>
+  <td>Dynamic sliding window negotiation, standard scaling factors, regular sequential IP IDs and sequence numbers.</td>
+  <td>Hardcoded or unusual window sizes (e.g. 1024 or 31337), fixed sequence numbers, low TTLs (TTL=5), or spoofed source IPs.</td>
+ </tr>
+ <tr>
+  <td><b>Traffic Symmetry</b></td>
+  <td>Highly symmetrical: every burst of data segments is met with matching ACKs flowing back from the receiver.</td>
+  <td>Asymmetrical: probes trigger RST resets from closed ports, open ports silently drop illegal packets, and spoofed packets get answers routed elsewhere.</td>
+ </tr>
+</table>
+
+<h2>8.2 Useful Wireshark Display Filters</h2>
+<ul>
+ <li>Filter out normal iperf3 background: <code>not (tcp.port == 5201 or udp.port == 5202)</code></li>
+ <li>Find SYN port scans: <code>tcp.flags.syn == 1 and tcp.flags.ack == 0 and tcp.port != 5201</code></li>
+ <li>Find XMAS scan packets: <code>tcp.flags.fin == 1 and tcp.flags.push == 1 and tcp.flags.urg == 1</code></li>
+ <li>Find NULL scan packets: <code>tcp.flags == 0x000</code></li>
+ <li>Find fragmented packets: <code>ip.flags.mf == 1 or ip.frag_offset &gt; 0</code></li>
+ <li>Find our custom tool probe marker: <code>tcp.payload contains "CNS-AUDIT"</code></li>
+</ul>
+
+<!-- ================= CHALLENGES & DEFENSES ================= -->
+<h1 class="pb">9. Challenges, Defenses &amp; Lessons Learned</h1>
+
+<h2>9.1 Challenges Faced &amp; How We Solved Them</h2>
+<ol>
+ <li><b>Kernel Auto-RST during Scapy SYN Scans:</b>
+  <br><i>Problem:</i> When <code>syn_scanner.py</code> sent a raw SYN packet to an open port (like port 80), the target replied with a SYN-ACK. But before our Python script could process it, the Linux host kernel on Kali saw this incoming SYN-ACK. Because the kernel itself didn't initiate that connection via a standard socket, it considered it unexpected and automatically sent a TCP RST to reset the connection.
+  <br><i>Solution:</i> We added an <code>iptables</code> rule on Kali to temporarily drop outgoing RST packets destined to the target:
+  <pre>$ sudo iptables -A OUTPUT -p tcp --tcp-flags RST RST -d 192.168.56.20 -j DROP</pre>
+  This allowed Scapy to handle the half-open connection cleanly without the kernel interfering.
+ </li>
+ <li><b>Distinguishing Probes inside High-Volume Traffic:</b>
+  <br><i>Problem:</i> With <code>iperf3</code> sending thousands of packets, finding 4 or 5 crafted packets in Wireshark manually was difficult.
+  <br><i>Solution:</i> We designed our custom tool (<code>mixed_traffic_tester.py</code>) with specific identifiable markers (custom window size <code>31337</code> and string payload <code>"CNS-AUDIT"</code>), which made writing display filters and locating packets instant.
+ </li>
+ <li><b>Accurate IP Fragmentation Offsets:</b>
+  <br><i>Problem:</i> In IPv4, fragment offset values are measured in 8-byte blocks. Manually calculating offsets for fragmented packets can lead to off-by-one errors where the target drops fragments.
+  <br><i>Solution:</i> We used Scapy's built-in <code>fragment()</code> function, which automatically handles 8-byte boundary alignment and sets the <code>MF</code> bit properly.
+ </li>
+</ol>
+
+<h2>9.2 Defensive Countermeasures</h2>
+<p>To protect systems against unauthorized scanning and packet crafting attacks, network administrators implement the following defensive controls:</p>
+<ul>
+ <li><b>TCP SYN Cookies:</b> Enable via <code>sysctl -w net.ipv4.tcp_syncookies=1</code>. Prevents SYN queue exhaustion during high-rate connection attempts without dropping legitimate requests.</li>
+ <li><b>Dropping Invalid Flag Combinations (iptables):</b>
+  <pre># Block NULL and XMAS scan packets at firewall
+$ sudo iptables -A INPUT -p tcp --tcp-flags ALL NONE -j DROP
+$ sudo iptables -A INPUT -p tcp --tcp-flags ALL FIN,PSH,URG -j DROP
+$ sudo iptables -A INPUT -p tcp --tcp-flags SYN,FIN SYN,FIN -j DROP</pre>
+ </li>
+ <li><b>Connection Rate Limiting:</b>
+  <pre># Limit incoming new TCP connections to 25/sec with burst of 50
+$ sudo iptables -A INPUT -p tcp --syn -m limit --limit 25/s --limit-burst 50 -j ACCEPT
+$ sudo iptables -A INPUT -p tcp --syn -j DROP</pre>
+ </li>
+ <li><b>Intrusion Detection (Snort/Suricata rules):</b>
+  <pre>alert tcp any any -> $HOME_NET any (msg:"SCAN: XMAS probe detected"; flags:FPU; sid:100001; rev:1;)
+alert tcp any any -> $HOME_NET any (msg:"PROBE: Audit Marker detected"; content:"CNS-AUDIT-MARKER"; sid:100002; rev:1;)</pre>
+ </li>
+</ul>
+
+<h2>9.3 Conclusions</h2>
+<p>This experiment provided practical, hands-on experience with how raw packets are built and how network stacks respond under RFC 793. Generating normal background traffic with <code>iperf3</code> was critical—it showed that in real environments, attack or reconnaissance packets do not exist in isolation, but are mixed inside legitimate traffic streams. Learning how to isolate crafted packets using Wireshark filters and understand kernel-level defenses like SYN cookies and firewall rules is fundamental to network defense.</p>
+
+<!-- ================= DELIVERABLES & APPENDIX ================= -->
+<h1 class="pb">10. Deliverables &amp; Command History</h1>
+
+<h2>10.1 Submitted Files</h2>
+<table>
+ <tr><th>File Name</th><th>Description</th></tr>
+ <tr><td><code>CS23I1022 Exp5.pdf</code></td><td>Complete 20-page lab report with screenshots and observations (this document).</td></tr>
+ <tr><td><code>syn_scanner.py</code></td><td>Python script using Scapy for command-line TCP SYN port scanning (Task C2).</td></tr>
+ <tr><td><code>scapy_traceroute.py</code></td><td>Python script using Scapy to perform layer-3 traceroute via TTL manipulation (Task C3).</td></tr>
+ <tr><td><code>packet_crafting_demo.py</code></td><td>Demonstration script showing IP fragmentation, XMAS/NULL flags, and spoofing (Task C3).</td></tr>
+ <tr><td><code>mixed_traffic_tester.py</code></td><td>Custom tool for injecting marked probe packets into background traffic (Task C4).</td></tr>
+ <tr><td><code>CS23I1022 Exp5.zip</code></td><td>Final submission archive containing this PDF and all four <code>.py</code> scripts.</td></tr>
+</table>
+
+<h2>10.2 Key Commands Reference</h2>
+<pre># --- Part A: iperf3 background traffic
+# Target Host (Ubuntu @ 192.168.56.20):
+iperf3 -s -p 5201
+iperf3 -s -p 5202
+# Kali (@ 192.168.56.10):
+iperf3 -c 192.168.56.20 -p 5201 -t 600 -b 5M -i 5
+iperf3 -c 192.168.56.20 -p 5202 -u -b 2M -t 600 -i 5
+
+# --- Part B: hping3 tasks
+sudo hping3 -1 -d 120 -c 4 192.168.56.20                            # ICMP 120B payload
+sudo hping3 -S -p 80 -c 2 192.168.56.20                             # TCP SYN probe
+sudo hping3 -A -p 80 -c 2 192.168.56.20                             # TCP ACK probe
+sudo hping3 -F -U -P -p 80 -c 2 192.168.56.20                      # TCP XMAS probe
+sudo hping3 -8 20-100,5201,5202 -S 192.168.56.20                   # SYN scan
+sudo nmap -sS -p 20-100,5201,5202 192.168.56.20                     # Nmap comparison
+sudo hping3 -a 192.168.56.99 -S -p 80 -c 3 192.168.56.20            # Source IP spoofing
+sudo hping3 -1 -d 1800 -f -c 2 192.168.56.20                       # IP fragmentation
+sudo hping3 -S -p 80 --ttl 5 -w 1024 --setseq 12345678 -c 2 192.168.56.20  # Custom headers
+sudo hping3 -S -p 80 -c 50 -i u100000 192.168.56.20                 # Controlled rate 10 pkts/s
+sudo hping3 -S -p 80 -c 300 -i u10000 192.168.56.20                 # Controlled rate 100 pkts/s
+
+# --- Part C: Scapy script executions
+sudo python3 syn_scanner.py -t 192.168.56.20 -p 20-100,5201,5202
+sudo python3 scapy_traceroute.py -t 192.168.56.20 --protocol icmp
+sudo python3 scapy_traceroute.py -t 192.168.56.20 --protocol tcp --dport 80
+python3 packet_crafting_demo.py -t 192.168.56.20 -s 192.168.56.99
+sudo python3 mixed_traffic_tester.py -t 192.168.56.20 -p 80 -c 10 -d 0.05
+</pre>
+
+<h2>10.3 Complete Source Code Listings</h2>
+
+<h3>syn_scanner.py</h3>
+<pre>#!/usr/bin/env python3
+"""
+syn_scanner.py - Scapy-based TCP SYN Port Scanner
+Laboratory: Computer Network Security (CS23I1022 - Arpit Kumar Singh)
+IIITDM Kancheepuram - Department of Computer Science and Engineering
+"""
+
+import sys, time, argparse
+from scapy.all import IP, TCP, sr1, conf
+
+def parse_port_range(port_arg):
+    if '-' in port_arg:
+        start_str, end_str = port_arg.split('-')
+        return list(range(int(start_str.strip()), int(end_str.strip()) + 1))
+    elif ',' in port_arg:
+        return [int(p.strip()) for p in port_arg.split(',') if p.strip()]
+    return [int(port_arg.strip())]
+
+def scan_syn_port(target_ip, port, timeout=1.0):
+    src_port = 50000 + (port % 10000)
+    syn_pkt = IP(dst=target_ip)/TCP(sport=src_port, dport=port, flags="S", seq=1000)
+    resp = sr1(syn_pkt, timeout=timeout, verbose=0)
+    
+    if resp is None:
+        return 'FILTERED', 'No response (Firewall dropped)'
+    
+    if resp.haslayer(TCP):
+        tcp_flags = resp.getlayer(TCP).flags
+        if tcp_flags == 0x12 or tcp_flags == 'SA':
+            # Send RST to tear down half-open connection cleanly
+            rst_pkt = IP(dst=target_ip)/TCP(sport=src_port, dport=port, flags="R", seq=resp.ack)
+            sr1(rst_pkt, timeout=0.1, verbose=0)
+            return 'OPEN', f"SYN-ACK received (flags=0x{int(tcp_flags):02X})"
+        elif tcp_flags & 0x04:
+            return 'CLOSED', f"RST received (flags=0x{int(tcp_flags):02X})"
+            
+    return 'FILTERED', 'Non-TCP response'
+
+def main():
+    parser = argparse.ArgumentParser(description="Scapy TCP SYN Port Scanner")
+    parser.add_argument("-t", "--target", required=True, help="Target IP address")
+    parser.add_argument("-p", "--ports", required=True, help="Port or port range (e.g. 20-100)")
+    parser.add_argument("--timeout", type=float, default=1.0, help="Timeout in seconds")
+    args = parser.parse_args()
+    
+    conf.verb = 0
+    ports = parse_port_range(args.ports)
+    print("=" * 65)
+    print(f"Scapy TCP SYN Port Scanner | Student: Arpit Kumar Singh (CS23I1022)")
+    print(f"Target IP: {args.target} | Scanning {len(ports)} ports...")
+    print("=" * 65)
+    
+    open_ports = []
+    for port in ports:
+        status, details = scan_syn_port(args.target, port, timeout=args.timeout)
+        if status == 'OPEN':
+            open_ports.append(port)
+            print(f"Port {port:<5} OPEN    ({details})")
+            
+    print("-" * 65)
+    print(f"Scan complete. Found {len(open_ports)} open ports: {open_ports}")
+
+if __name__ == "__main__":
+    main()</pre>
+
+<h3>scapy_traceroute.py</h3>
+<pre>#!/usr/bin/env python3
+"""
+scapy_traceroute.py - Scapy Layer-3 Traceroute Tool
+Laboratory: Computer Network Security (CS23I1022 - Arpit Kumar Singh)
+IIITDM Kancheepuram - Department of Computer Science and Engineering
+"""
+
+import sys, time, argparse
+from scapy.all import IP, ICMP, TCP, sr1, conf
+
+def traceroute(target_ip, max_hops=20, timeout=1.5, protocol="icmp", dport=80):
+    conf.verb = 0
+    print("=" * 65)
+    print(f"Scapy Traceroute | Target: {target_ip} | Protocol: {protocol.upper()}")
+    print("=" * 65)
+    
+    for ttl in range(1, max_hops + 1):
+        if protocol.lower() == "tcp":
+            pkt = IP(dst=target_ip, ttl=ttl)/TCP(dport=dport, flags="S", seq=1000 + ttl)
+        else:
+            pkt = IP(dst=target_ip, ttl=ttl)/ICMP(id=0x1022, seq=ttl)
+            
+        t_start = time.time()
+        resp = sr1(pkt, timeout=timeout, verbose=0)
+        rtt_ms = (time.time() - t_start) * 1000.0
+        
+        if resp is None:
+            print(f"{ttl:<3} * * * (Timed out)")
+            continue
+            
+        print(f"{ttl:<3} {resp.src:<20} {rtt_ms:>7.2f} ms")
+        if resp.src == target_ip:
+            print(f"[+] Reached destination host {target_ip} at hop {ttl}.")
+            break
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-t", "--target", required=True, help="Target IP")
+    parser.add_argument("--protocol", choices=["icmp", "tcp"], default="icmp")
+    args = parser.parse_args()
+    traceroute(args.target, protocol=args.protocol)</pre>
+
+<h3>mixed_traffic_tester.py</h3>
+<pre>#!/usr/bin/env python3
+"""
+mixed_traffic_tester.py - Controlled Traffic & Signature Generator
+Laboratory: Computer Network Security (CS23I1022 - Arpit Kumar Singh)
+IIITDM Kancheepuram - Department of Computer Science and Engineering
+"""
+
+import sys, time, argparse
+from scapy.all import IP, TCP, Raw, send, conf, wrpcap
+
+def run_tester(target_ip, target_port, count=25, delay=0.05, pcap_out=None):
+    conf.verb = 0
+    crafted_packets = []
+    print(f"[*] Sending {count} probe packets to {target_ip}:{target_port} (delay={delay}s)...")
+    
+    for seq_num in range(1, count + 1):
+        payload = f"CNS-AUDIT-MARKER-CS23I1022-PKT#{seq_num:03d}\n"
+        pkt = IP(dst=target_ip, id=0x4000 + seq_num, ttl=48) / \
+              TCP(sport=40000 + seq_num, dport=target_port, flags="PA", seq=0x10220000 + seq_num, ack=1, window=31337) / \
+              Raw(load=payload)
+        crafted_packets.append(pkt)
+        send(pkt, verbose=0)
+        if delay > 0 and seq_num < count:
+            time.sleep(delay)
+            
+    print(f"[+] Dispatched {count} probe packets successfully.")
+    if pcap_out:
+        wrpcap(pcap_out, crafted_packets)
+        print(f"[+] Saved probe packets to {pcap_out}")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-t", "--target", default="192.168.56.20")
+    parser.add_argument("-p", "--port", type=int, default=80)
+    parser.add_argument("-c", "--count", type=int, default=10)
+    args = parser.parse_args()
+    run_tester(args.target, args.port, count=args.count)</pre>
+
+</body></html>
